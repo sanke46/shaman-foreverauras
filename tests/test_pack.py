@@ -218,32 +218,38 @@ class TestPackIntegrity(unittest.TestCase):
         self.assertEqual(timer_subs[0]["anchor_point"], "BOTTOM")
         self.assertTrue(any(sr.get("text_text") == "%s" for sr in mw5["subRegions"]))
 
-        # 3. Clean Missing Shield alert: exact_spell_id=False so Water/Lightning/Earth Shield variants all hide it,
-        #    and NO overlapping active shield duplicates
+        # 3. Bulletproof Missing Shield alert (Custom TSU by C_UnitAuras + localized names + combat cast)
         miss_shield = by_id["Напоминание: Нет Щита"]
-        self.assertFalse(miss_shield["triggers"][1]["trigger"]["useExactSpellId"])
-        self.assertTrue(miss_shield["triggers"][1]["trigger"]["useName"])
-        self.assertIn("408510", miss_shield["triggers"][1]["trigger"]["auraRankSpellIDs"])
+        self.assertEqual(miss_shield["triggers"][1]["trigger"]["type"], "custom")
+        sh_code = miss_shield["triggers"][1]["trigger"]["custom"]
+        self.assertIn("водный щит", sh_code)
+        self.assertIn("C_UnitAuras", sh_code)
+        self.assertIn("UNIT_SPELLCAST_SUCCEEDED", miss_shield["triggers"][1]["trigger"]["events"])
         self.assertNotIn("Активный щит: Водный щит", by_id)
 
         # 4. Ghost Wolf & Totemic Recall removed from utility bar
         self.assertNotIn("Утилити: Призрачный волк", by_id)
         self.assertNotIn("Утилити: Возвращение тотемов", by_id)
 
-        # 5. 4 Totem tick bars check startTime == 0, duration == 0 AND hard expiresAt timeout
+        # 5. 4 Drift-free Totem tick bars (originTime sync + inverse fill + Call of the Elements name match)
         for elem in ("Огонь", "Земля", "Вода", "Воздух"):
             tick_bar = by_id[f"Тик тотема: {elem}"]
             self.assertEqual(tick_bar["regionType"], "aurabar")
+            self.assertTrue(tick_bar["inverse"])
             code = tick_bar["triggers"][1]["trigger"]["custom"]
-            self.assertIn("startTime == 0", code)
-            self.assertIn("duration == 0", code)
+            self.assertIn("st == 0", code)
+            self.assertIn("dur == 0", code)
+            self.assertIn("aura_env.namePeriods", code)
             self.assertIn("aura_env.expiresAt", code)
 
-        # 6. Totem Range Radar widget on the right side
+        # 6. Totem Range Radar widget: PLAYER_TOTEM_UPDATE auto-capture + UnitPosition/C_Map dual fallback
         radar = by_id["Общее: Радар дистанции тотемов"]
         self.assertEqual(radar["regionType"], "text")
-        self.assertIn("UnitPosition", radar["triggers"][1]["trigger"]["custom"])
-        self.assertIn("ОТОШЁЛ", radar["triggers"][1]["trigger"]["custom"])
+        self.assertEqual(radar["customTextUpdate"], "event")
+        r_code = radar["triggers"][1]["trigger"]["custom"]
+        self.assertIn("UnitPosition", r_code)
+        self.assertIn("C_Map.GetPlayerMapPosition", r_code)
+        self.assertIn("ОТОШЁЛ", r_code)
 
         # 7. Swing Timer MH (common, 14px, timer) + OH (Enhancement)
         mh = by_id["Общее: Тик автоатак (Правая рука)"]

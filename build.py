@@ -19,7 +19,7 @@ DIST_DIR = ROOT_DIR / "dist"
 DOCS_DIR = ROOT_DIR / "docs"
 DOCS_PACKS_DIR = DOCS_DIR / "packs"
 
-PACK_VERSION = "v1.2.0"
+PACK_VERSION = "v1.3.0"
 AUTHOR_NAME = "sanke46"
 
 PACK_META: dict[str, tuple[str, str]] = {

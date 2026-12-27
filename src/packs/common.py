@@ -18,8 +18,7 @@ from ..builders import (
     make_fsr_bar,
     make_group,
     make_mana_bar,
-    make_secret_aura_icon,
-    make_sub_text,
+    make_missing_shield_alert,
     make_swing_timer_bar,
     make_totem_radar_widget,
     make_totem_slot,
@@ -299,38 +298,22 @@ def build_common_module(parent_id: str) -> ModuleOutput:
             )
         )
 
-    # 5. Clean Missing Shield reminder (X_RIGHT_COL, Y_CORE_ROW):
-    #    Completely hidden whenever Water Shield, Lightning Shield or Earth Shield is active!
-    #    Uses exact_spell_id=False so ForeverAuras expands all server variants via SameNameSpellIDs.
-    shield_alert = make_secret_aura_icon(
-        aura_id="Напоминание: Нет Щита",
-        uid_seed="shaman_common_missing_shield",
-        parent_id=group_id,
-        rank_spell_ids=ALL_SHIELD_IDS,
-        x=X_RIGHT_COL,
-        y=Y_CORE_ROW,
-        width=SIDE_ICON_SIZE,
-        height=SIDE_ICON_SIZE,
-        unit="player",
-        debuff_type="HELPFUL",
-        show_on="showOnMissing",
-        own_only=False,
-        spec_key=None,
-        show_timer=False,
-        show_stacks=False,
-        glow=True,
-        glow_type="buttonOverlay",
-        glow_color=COLOR_GLOW_ALERT,
-        border_color=COLOR_BORDER_ALERT,
-        display_icon=SPELLS["water_shield"].fallback_icon,
-        icon_source=0,
-        show_swipe=False,
-        exact_spell_id=False,
+    # 5. Bulletproof Missing Shield reminder (X_RIGHT_COL, Y_CORE_ROW):
+    #    Uses C_UnitAuras + localized names + UNIT_SPELLCAST_SUCCEEDED so Water/Lightning/Earth Shield
+    #    IMMEDIATELY hides the alert regardless of server buff IDs or Blizzard CDM.
+    children.append(
+        make_missing_shield_alert(
+            aura_id="Напоминание: Нет Щита",
+            uid_seed="shaman_common_missing_shield",
+            parent_id=group_id,
+            shield_ids=ALL_SHIELD_IDS,
+            x=X_RIGHT_COL,
+            y=Y_CORE_ROW,
+            size=SIDE_ICON_SIZE,
+            display_icon=int(SPELLS["water_shield"].fallback_icon or 132315),
+            border_color=COLOR_BORDER_ALERT,
+        )
     )
-    shield_alert["subRegions"].append(
-        make_sub_text("Щит!", 10, "BOTTOM", 0, -2, (1.0, 0.9, 0.7, 1.0))
-    )
-    children.append(shield_alert)
 
     preview.append(
         PreviewItem(
