@@ -1,0 +1,828 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Шаман HUD (3 спека) — ForeverAuras • WoW Forever 1.60.1</title>
+<style>
+  :root {
+    --bg: #181818;
+    --card: #262626;
+    --card-2: #2f2f2f;
+    --border: #3a3a3a;
+    --text: #ececec;
+    --muted: #a3a3a3;
+    --wago-red: #c1272d;
+    --wago-red-hover: #d83138;
+    --shaman-blue: #1a8cff;
+    --shaman-bg: rgba(0, 112, 221, 0.16);
+    --ok: #22c55e;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    line-height: 1.45;
+  }
+  .page {
+    max-width: 1080px;
+    margin: 0 auto;
+    padding: 22px 16px 56px;
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid #323232;
+    border-radius: 4px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+  }
+  /* Top Wago Header Card */
+  .wago-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px;
+    margin-bottom: 14px;
+  }
+  .wago-title {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 700;
+    color: #fff;
+  }
+  .wago-sub {
+    margin-top: 5px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.4px;
+  }
+  .wago-sub .tag-fa { color: #d4d4d4; text-transform: uppercase; }
+  /* Signature Wago COPY IMPORT STRING pill */
+  .wago-pill-wrap {
+    display: inline-flex;
+    align-items: center;
+    border: 2px solid var(--wago-red);
+    border-radius: 999px;
+    background: #2c2c2c;
+    overflow: hidden;
+    transition: border-color 0.15s ease, background 0.15s ease, transform 0.08s ease;
+  }
+  .wago-pill-wrap:hover {
+    border-color: var(--wago-red-hover);
+    background: #353535;
+  }
+  .wago-pill-wrap.copied {
+    border-color: var(--ok);
+    background: rgba(34, 197, 94, 0.18);
+  }
+  .wago-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 11px 18px 11px 20px;
+    background: transparent;
+    border: none;
+    color: #f3f3f3;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+    text-transform: uppercase;
+  }
+  .wago-pill.small {
+    padding: 8px 14px;
+    font-size: 12px;
+    border: 2px solid var(--wago-red);
+    border-radius: 999px;
+    background: #2c2c2c;
+  }
+  .wago-pill.small:hover { background: #383838; border-color: var(--wago-red-hover); }
+  .wago-pill.small.copied { border-color: var(--ok); background: rgba(34,197,94,0.2); }
+  .pill-icon { display: inline-flex; align-items: center; }
+  .wago-help-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    margin-right: 6px;
+    border-radius: 50%;
+    border: none;
+    background: #dcdcdc;
+    color: #1f1f1f;
+    font-weight: 900;
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .wago-help-btn:hover { background: #fff; }
+  /* Meta Card */
+  .wago-meta {
+    padding: 16px 22px;
+    margin-bottom: 18px;
+  }
+  .meta-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 14px;
+  }
+  .avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    background: radial-gradient(circle at 30% 30%, #38bdf8, #0070dd 65%, #0b254a);
+    border: 1px solid #4fa3ff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .meta-block .line1 { font-weight: 600; font-size: 14px; color: #f0f0f0; }
+  .meta-block .line2 { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .badges-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .class-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border-radius: 4px;
+    border: 1px solid #3c3c3c;
+    background: #1d1d1d;
+    color: var(--shaman-blue);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s ease, border-color 0.12s ease;
+  }
+  .class-badge:hover { background: #262e3a; border-color: var(--shaman-blue); }
+  .class-badge.active {
+    background: var(--shaman-bg);
+    border-color: var(--shaman-blue);
+    color: #60b5ff;
+  }
+  /* Main Two-Column Wago Body */
+  .wago-body {
+    display: grid;
+    grid-template-columns: 200px 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 780px) {
+    .wago-body { grid-template-columns: 1fr; }
+  }
+  .side-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .nav-btn {
+    text-align: left;
+    padding: 11px 14px;
+    border: none;
+    background: transparent;
+    color: #d0d0d0;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border-radius: 2px;
+  }
+  .nav-btn:hover { background: #262626; color: #fff; }
+  .nav-btn.active {
+    background: var(--wago-red);
+    color: #fff;
+  }
+  .content-panel {
+    padding: 18px 20px;
+  }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+  /* Help banner */
+  .help-drawer {
+    display: none;
+    background: #1e2430;
+    border: 1px solid #3b4f73;
+    border-left: 4px solid var(--shaman-blue);
+    border-radius: 4px;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    font-size: 13px;
+  }
+  .help-drawer.open { display: block; }
+  .help-drawer code {
+    background: #11151d;
+    padding: 2px 6px;
+    border-radius: 3px;
+    color: #7dd3fc;
+  }
+  /* HUD Stage */
+  .hud-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .spec-btn {
+    padding: 7px 13px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+    background: #1d1d1d;
+    color: #d4d4d4;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .spec-btn.active {
+    background: #0070dd;
+    border-color: #38bdf8;
+    color: #fff;
+  }
+  .mw-control {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #d4d4d4;
+    background: #1d1d1d;
+    padding: 5px 10px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+  .stage {
+    position: relative;
+    width: 100%;
+    max-width: 560px;
+    height: 336px;
+    margin: 0 auto;
+    background:
+      radial-gradient(circle at 50% 50%, rgba(0,112,221,0.14), transparent 65%),
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 24px),
+      repeating-linear-gradient(90deg, rgba(255,255,255,0.025) 0 1px, transparent 1px 24px),
+      #12151c;
+    border: 1px solid #353b47;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .hud-item {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    font-weight: 700;
+    font-size: 11px;
+    color: #fff;
+    border-radius: 3px;
+    border: 2px solid rgba(0,0,0,0.88);
+    text-shadow: 0 1px 2px #000;
+    user-select: none;
+    transition: transform 0.1s ease, opacity 0.15s ease;
+  }
+  .hud-item:hover { transform: translate(-50%, -50%) scale(1.06); z-index: 40 !important; }
+  .hud-item.kind-bar { justify-content: space-between; padding: 0 8px; }
+  .hud-item.kind-fsr { border: none; border-radius: 2px; font-size: 0; box-shadow: 0 0 8px rgba(250,204,21,0.9); z-index: 15; }
+  .hud-item.kind-swing { border-width: 1px; font-size: 9px; }
+  .hud-item.kind-pip { border-width: 1px; font-size: 9px; border-radius: 2px; }
+  .hud-item.kind-pip.off { opacity: 0.16; filter: grayscale(1); }
+  .hud-item.kind-alert { box-shadow: 0 0 14px rgba(239,68,68,0.85); border-color: #ef4444; }
+  .hud-item.kind-proc.mw5 { box-shadow: 0 0 22px rgba(6,182,212,0.95); border-color: #22d3ee; font-size: 12px; }
+  .hud-item.kind-proc.mw5.off { opacity: 0.12; box-shadow: none; }
+  .hud-item.kind-dot { border-color: #f97316; }
+  .tooltip-bar {
+    text-align: center;
+    margin-top: 10px;
+    min-height: 20px;
+    font-size: 13px;
+    color: #7dd3fc;
+  }
+  .desc-copy {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+    font-size: 14px;
+    color: #d4d4d4;
+  }
+  .desc-copy ul { margin: 8px 0 0 18px; padding: 0; }
+  .desc-copy li { margin-bottom: 6px; }
+  /* Subpacks list */
+  .subpack-card {
+    background: #1f1f1f;
+    border: 1px solid #353535;
+    border-radius: 4px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+  }
+  .subpack-card.is-master {
+    border-color: var(--wago-red);
+    background: #231d1e;
+  }
+  .subpack-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 12px;
+    align-items: center;
+  }
+  .subpack-title { font-weight: 700; font-size: 15px; color: #fff; }
+  .subpack-desc { font-size: 13px; color: var(--muted); margin-top: 3px; }
+  .subpack-meta { font-size: 12px; color: #8c8c8c; margin-top: 4px; font-family: ui-monospace, monospace; }
+  .subpack-btns { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .btn-ghost {
+    padding: 7px 11px;
+    border-radius: 4px;
+    border: 1px solid #444;
+    background: #2a2a2a;
+    color: #e0e0e0;
+    font-size: 12px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .btn-ghost:hover { background: #383838; color: #fff; }
+  .wa-box {
+    display: none;
+    width: 100%;
+    margin-top: 10px;
+    padding: 8px;
+    background: #111;
+    color: #cfcfcf;
+    border: 1px solid #3f3f3f;
+    border-radius: 4px;
+    font-family: ui-monospace, monospace;
+    font-size: 11px;
+  }
+  .wa-box.open { display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; border-bottom: 1px solid #343434; text-align: left; }
+  th { background: #1e1e1e; color: var(--muted); font-weight: 600; }
+  .toast {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    background: #14532d;
+    border: 1px solid var(--ok);
+    color: #ecfdf5;
+    padding: 12px 18px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.55);
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="page">
+  <!-- TOP WAGO HEADER CARD -->
+  <div class="card wago-header">
+    <div>
+      <h1 class="wago-title">Шаман HUD — Все 3 спека (ruRU)</h1>
+      <div class="wago-sub">
+        <span>v1.0.0</span>
+        <span class="tag-fa">FOREVERAURAS</span>
+        <span>WoW Forever 1.60.1 (Interface 16001)</span>
+      </div>
+    </div>
+    <div id="main-pill-wrap" class="wago-pill-wrap">
+      <button class="wago-pill" onclick="copyMainPack(this)">
+        <span class="pill-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+        </span>
+        <span class="pill-label">COPY IMPORT STRING</span>
+      </button>
+      <button class="wago-help-btn" title="Как импортировать в игру?" onclick="toggleHelp()">?</button>
+    </div>
+  </div>
+
+  <!-- HELP DRAWER -->
+  <div id="help-drawer" class="help-drawer">
+    <strong>Как установить в WoW Forever (3 шага):</strong><br/>
+    1. Включите <strong>Blizzard Cooldown Manager</strong>: в игре <code>/cdm</code> (или Настройки → Улучшение игрового процесса → Cooldown Manager) — обязательно для работы проков и ДоТов в бою.<br/>
+    2. Нажмите <strong>COPY IMPORT STRING</strong> выше (скопируется мастер-пак на все 3 спека, 10,962 символов).<br/>
+    3. В игре введите <code>/fa</code> → <strong>Импорт</strong> → <code>Ctrl+V</code> → подтвердите. Слои переключаются сами при смене спека!
+  </div>
+
+  <!-- META CARD -->
+  <div class="card wago-meta">
+    <div class="meta-row">
+      <div class="avatar" title="Shaman">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="#fff"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+      </div>
+      <div class="meta-block">
+        <div class="line1">Создано для sanke46</div>
+        <div class="line2">27.12.2026 [1.60.1 - WoW Forever • ForeverAuras 1.4.78]</div>
+      </div>
+      <div class="meta-block">
+        <div class="line1">62 аур • 4 модуля</div>
+        <div class="line2">100% числовые Spell ID (ruRU) • Стабильные UID</div>
+      </div>
+    </div>
+    <div class="badges-row">
+      <button class="class-badge" onclick="openHudSpec('enhancement')" title="Показать Энха">⚡ Shaman</button>
+      <button id="badge-elemental" class="class-badge" onclick="openHudSpec('elemental')">🔥 Elemental (Стихии)</button>
+      <button id="badge-enhancement" class="class-badge active" onclick="openHudSpec('enhancement')">🌩 Enhancement (Совершенствование)</button>
+      <button id="badge-restoration" class="class-badge" onclick="openHudSpec('restoration')">💧 Restoration (Исцеление)</button>
+    </div>
+  </div>
+
+  <!-- TWO-COLUMN WAGO BODY -->
+  <div class="wago-body">
+    <nav class="side-nav">
+      <button class="nav-btn active" onclick="openTab('tab-desc', this)">Описание и HUD</button>
+      <button class="nav-btn" onclick="openTab('tab-packs', this)">Отдельные спеки (5)</button>
+      <button class="nav-btn" onclick="openTab('tab-spells', this)">Состав и Spell ID</button>
+      <button class="nav-btn" onclick="openTab('tab-install', this)">Как установить</button>
+    </nav>
+
+    <main class="card content-panel">
+      <!-- TAB 1: DESCRIPTION & HUD PREVIEW -->
+      <section id="tab-desc" class="tab-pane active">
+        <div class="hud-toolbar">
+          <button id="sbtn-enhancement" class="spec-btn active" onclick="setSpec('enhancement')">Совершенствование</button>
+          <button id="sbtn-elemental" class="spec-btn" onclick="setSpec('elemental')">Стихии</button>
+          <button id="sbtn-restoration" class="spec-btn" onclick="setSpec('restoration')">Исцеление</button>
+          <div id="mw-box" class="mw-control">
+            <label for="mw-range">Водоворот: <strong id="mw-val">5</strong>/5</label>
+            <input id="mw-range" type="range" min="0" max="5" value="5" oninput="setMw(this.value)" />
+          </div>
+        </div>
+
+        <div id="stage" class="stage"></div>
+        <div id="tooltip" class="tooltip-bar">Наведите на любой элемент HUD, чтобы увидеть Spell ID и назначение</div>
+
+        <div class="desc-copy">
+          <strong>Что внутри единого пака «Шаман HUD»:</strong>
+          <ul>
+            <li><strong>Общее (все 3 спека):</strong> полоса маны + 5-секундное правило (FSR), таймеры 4 тотемов (Огонь/Земля/Вода/Воздух), напоминания об отсутствующем Щите и Чарке оружия (&lt;5 мин), 8 ключевых утилити-КД.</li>
+            <li><strong>Совершенствование (Энх):</strong> 5 сегментов <em>Оружия Водоворота</em> (<code>408505</code>) + крупный сигнал со свечением и звуком <code>Empowered.ogg</code> на 5 стаках, нативный <em>Swing Timer</em> (краснеет вне мили-радиуса), Шквал, Ярость предсказателя, Удар бури + дебаффы на цели.</li>
+            <li><strong>Стихии (Элем):</strong> Выброс лавы (Ready Glow), Кольцо огня, ЦМ, шоки, ДоТ Огненного шока на цели, Ясность мысли, Покорение стихий, Опустошение стихий.</li>
+            <li><strong>Исцеление (Рестор):</strong> Быстрина, Природная стремительность, Прилив маны, Приливные волны, заряды Водного/Земляного щитов и блок 2×2 диспелов.</li>
+            <li><strong>Совместимость с ruRU и боем:</strong> все триггеры работают строго по числовым <code>spellId</code> и через Modern Auras (<code>secretAura</code> / Blizzard CDM).</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- TAB 2: INDIVIDUAL PACKS -->
+      <section id="tab-packs" class="tab-pane">
+        <p style="margin-top:0;color:var(--muted);font-size:13px;">
+          Кнопка <strong>COPY IMPORT STRING</strong> в самом верху страницы копирует <strong>Мастер-пак (все 3 спека)</strong>. Ниже можно скопировать или скачать любой модуль отдельно:
+        </p>
+        
+            <div class="subpack-card is-master">
+              <div class="subpack-top">
+                <div>
+                  <div class="subpack-title">Мастер-пак: Шаман — Все 3 спека (Рекомендуется)</div>
+                  <div class="subpack-desc">Одна строка импорта: Общее + Стихии + Совершенствование + Исцеление с автопереключением по спеку.</div>
+                  <div class="subpack-meta">62 аур • 10,962 симв. • 00_shaman_master_all_specs.txt</div>
+                </div>
+                <div class="subpack-btns">
+                  <button class="wago-pill small" onclick="copyPack('00_shaman_master_all_specs', this)">
+                    <span class="pill-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                    </span>
+                    <span class="pill-label">COPY IMPORT STRING</span>
+                  </button>
+                  <button class="btn-ghost" onclick="toggleBox('00_shaman_master_all_specs')">Строка</button>
+                  <a class="btn-ghost" href="packs/00_shaman_master_all_specs.txt" download="00_shaman_master_all_specs.txt">.txt</a>
+                </div>
+              </div>
+              <textarea id="ta-00_shaman_master_all_specs" class="wa-box" readonly rows="3">!WA:2!T33c8TXX5D6vqpSPBsfPKvCKFblBjrklRqasqsj)GfGeGGsKGKaGuISQLybWcGLey3L7UGVCCojABf5AxlBANMehhhF0T5IBtBKPLQKFjFNsAttp3RdyYVR4CZ97xIAAUEo(CoR(U31E33mZU4XcWhIIYskAXVFy3DEp7m))(MVzMVVzz6RQuvfTQOh16w4Jkzh9nqhh9wW)32Q3EB165o0ZzfnDMdJoPv4Y7Goj6nqN2A17xC)w9ikZnkNCn2tZhD2XCpzdToqxDfS)ANrMloVOqWjK48hxwmTK84DflMcNkJ8e0hsEd(vIWMKZIF2KsjyTmlRqKeIYDlYlOgUf3(c62)0kCjJr8aDJNNgShz2uC4CnCGw872TVzJH9iGQmRkRfPQIikOklMmjx0wsWNmQmNWEL2BbVnK3Kxe9QzEC4L4KwRg9cyVrhFNwrZGotMPaFFRmpb46Rc()oOZaj704WH)NoZXQrABgZR)9qAoDMhdIf0GG(9rVjohQrApLepiVMfDYmhkZrHy82zomKUzj(rYBsD53h8)XQrQwJP9lbX(iqQW5TECFjiVW5XzYCOAchwuokNCIzP3BrmPO8EzyySmd1d3rJZjvzGrsZkZz1t6KjTU)e8QCNJgQl2idhvwusA9UsYp5KSYrTguumPkVKwYdWpj3Aol9zAx3nOvsTlaoSmxyTCGwWwSyXBZ)ORJ8BAsxF7qVI02AxqLtogBeUdIDRCWasCjtoOpw10YCd6kPOy0osROEEEC0eyt2hNScaGo1mQIrgL(81)GhEwEHyIYPyvbNB6CkjehZhFY2v8WMuHl00Sc80GAWvkwEbpUubGIlbrbU5IMwMeYGyVKv4GQquLP4yviGju1Nf)iaJ4eIRMyD(vuzLv9G2oQAunODGUh4(oxx4y8c8kjm6TmBeCoR0Gliy11IU31I21ANJnTkax7sIeufHHYlgF81odUC5P(nJs6W(jujkvaV)SrJnDAfUbfW0tjipgjjRIsi)KBBlScVq8KaU3RZoD6ZFQ0qx0Mq7juyvGisqDtO7BTUuK4IqFa6ZWpmLQmF84Wl8M320Pf0CSwzThoYuk4oH2JQubA7(zHMi7UsdVdHLsYobNSFOMa0IE5ytQMyMOCHthlgU1s2R7o62tVDCo4fGeLaqa8Jp7GT4mqWbde0P)G5cQBzoii)b62DhD4xaivvQOQiVKRJENaFguLOvnBT1VVj6nUGypPAcTA0AqRLbTog01BbDdwqvGUr0Ve8)tG(KOFzlO1)sRx6oZt9UhROVgqb9ManWHrh3kLIjZti9zkokzoe4)SazderRoWmWa2xzEeGs6ewR2ta)1aj4LXuXqeon((EkGxGv0PGuFk8J6KFzoMunlqcYmfuGNeZKe844s7AHY7Za8rbwawZvaNwYwjX)LivaG3b4BEUfK32xdZ2r6Eljj435tJof(npZNh3MGEDReUnVj6nkZBlo6NH0QCe8RNvcBfsvex7KCuscMg8hQsK8)XZXuYqYQU0YbZ)J8)mO)q0j0tO0MY3MShm35xdc)TZ8Kg8)lsBJGM)nwK)4kZjGw6BUeFpf6ezEKmpM02lh3Cc44RI7LSIEfsv84snSyr8)a8cFiYGFygVai6pe3GHUPeOnry4I(uOBg9PrBgDlRbDR3a62SGU9I4hIUJBEvByg0DEk0waMzO7AtO7oeARnG2MrEkO7TeF2vj(8zAavRg7gKTkq2xlQUkq1xbYrmudjqngc102q7gTh09HztGUFm)a0dqU(GKRnV5TH(vwlY5rqUa6FulOwrUrEqTH8IAhTx0(qDG6e5RIWsW4gWqWmhDpyI2UbI2HpGlXybgqU9A9IcbKXRwgZ8imRS)X4JQM47uz4eC8XtOwdHC((VUIPKxdqBpROmpKPeEYZ4Tl)Tpqx(c6SdzvUXXdimL(yrZP5raX0Yr4S3rGoNckg6inEB(3EYFCB)bB8H828p(N9y3(P75d828p)Gv)3F2JDqltRhl7q0E9Vm(3Z7T5FwDKFwSCE8yw4bNeIwsE9k6X(e6(83GZYQ)hohNaB4KCTjZgfx3tiTH4Ap2v(xguSZPKsuunr3YIXL5a(3Zkcm0bgQrsYlfYfpmcqIPXxhuHpkNF)T3M3GZqChrF8tle30x5B96CbdLigc4)QGhRKvLlHmVaEirUeUMuumfJFfOhA4eNLCliT9sQ68J32cRIkm2Hlw5d2B73BEx3BaCcMHKSCJDB5Ce3UGXuI2Pyuo7oBT1zjE5LpAuob)(C3NB)Zr8XVi9DMrQYICJtNlN9gSlTesWcoOf0(XaKkP1vQ0ehGPqx9ZmlB0Hajb4I2jVWQY7GD8vjTEyurNAEqcpHrVyhpX5K0A5PnG74wVUvDPJIR(b2eA7ZbJ2LhqP5biNch1JJEROTld(GHYNfFzWr5v4bKuOPjUWxMAR22LK4yCYuVIbYXkTEpY8tATN0SrXs3AnyW5YfgwMSBjVtYOYD1BWoA3N7zi(wawI4MkJT0gOoaafwqPiKodxobNNNMx8JZfL45HPz(yGCE7xMvAQ9R9aT(JBU5Jnb6gphXzoX0D1HBpbNrgdd4Warx(6YN7ZsLCFqjCmMPDF(C7FqC8MJ6)bO97FcnN9RnnbP1tZ6eSrfhlViTsvvG3AjTyp1YGB96K(05ADhKk04GsAp4xLpfxuPBVmrahIMlgP7C(IGKmxeESmPwKQz(It0ja5D4JmOAcamMqmz01jD3ZxCtYfNnYedgdedwoHK15lAPeJoiMdqiP7OKOOHF0CoTl(4(sNkmNS0oM3OgMp(GcKiPfIuLodhgMqhpug0uRC0BdicEg00HqpRuLyqkhqtbGtCgS1TI(cOFl0x8wqFj0xg98e4g6RybMu1xf9IhggV)LG59CJW4YQOFB0Vd6RplTZNWYd9nsEDOxHb97sh483Zc6BERxhmfO)a03IbDClOxDDOztGETqsBRCv)cQeA(gw7T12If9Oqpxk2K57czkFluHPHqgtM6GFsx0rqBFAmnpzwqAZJkhrT2KJgKdM2f6M1DHLiFnZP5qKIX1MuLgXPURiAdiLBCiJdiPpv5bHXLzTdd0Hh33XOlPb9jZRGnj)OCHqn7Jo()rbowWy)E83n(LflfWu4yHNjqiSSattAeWV9mZHdiNZqsBe7wMBK08YCKuJ5erN8cjwu(ZdwyJzIZrQcHveLdJhOiXzXUXtLRfrf1e(jrAZ2TvBTNJ24lcPMvvuEZvD)NTWmAZOVV0nvu3uUyUL7)bMsFgFvztoTazUiOXaPzWY6GLRbKVz2O8kdLwaM92OC2zfMqQswYZbPZocx5SC07dlZtpGmpbMSLryBZrQX6uGkZdkmkY3Psu0BGiKZnwSmo3aE(lCOyO4OeiE0qOH3BoHt8287J7hN8h7TzevUqVn)HXi)qjbIiGCifMQGbjKajc5Hui0iHqYjqkaLuAkz2Oa1YyHqJNanrc0KmOhke6ZIEy0NBVwYLzEB(VstEh0)o0Hqhgnf6ryqpk6Xqh52qF(krhLb94mOFJvHEIvHEYeOFZeON6s8GL7aJ0og(YtFbGzr)j5XQaLx4iWOpIPMLEJqvoRcEeN0srHR(JKGlYWip05FQi5VxFTdZkfpbu68t7TLwC7Uv3TUh6SC3Pvse6UR9dSM843Dp962xWCH1Dho7h8NSCuT7RTb3Fx(7Ov0)9XxxfXiihrHQztMKu8k70kPi3PvmLZoTgbe0QTEBV1DALol7wRPcRWp(y0Oz9bEaRBPSz)wSQMGtGez8pSO1dYjm6UsczyNScSwFaRc8jZhUE5)RULT8RbH9qwXetWdXWRkcupsWkeNlk4HQCAoRpCUekZbskkq8L4hiXxfKhskgHnPv9xqR8k(5yJIf9T6rRXyQh16NJuDSYke1QGOQ1Q5vu4IaHokBsO4WExKpqEut5koOrsq)1JuZRO0MR5RRClKIb3StIgTZBlALDUkVE3qXnV0spoNkM9du2v3YGKLMIKATN3vBCQKhi84WrSgRIYwlX3CzkuR1ZXIkS8fO4WqpdeUcuKsGhjRwlbgGlfKJIdtQtyaF1KKwd5Tvf)YTLslh8py4mRdcfKvEOBuILxwrpLrfljYAfdn)lkVn0qgzx44udXB6Z4ixB5Rcf)AZMI0gxuMfH0EsZSi6TTfhLu8cTuqSY5eIyTZBjcVl4I7bxSAg(xHOVCeeZ3pqej2HN3yGX1lv)n6xHU1FMdOfkLkOy(vZdbqza6eCxA5COUEH0qWV7mxY2P1ARPIsXDf2HKwUMcWIyx4ILklzzGI4EIs4Ir6kHAY9xMWkB)1c2hzSLSCCnHsR0wxDUqqDmFbuMgobcpvGKpiijE11m)SFlQAOXkgxD3zrbumx5IdtFcSbjuwaviE2kBP44OlEdeUJIdHBCjEAy4AkEWcOkCpgJfEoGWm65kPcSWJpuG)uM0GNNNosCFSY8y0HYwEOhMSus4Lr6)g69q)LwCfLtjI0ZUewm29yLS(BVbErpZ8eKf8KSYBZswv13kZXSIobKuYQzEk4)RcjfVlk5wCwRKi(AeNNKScLhHS5m6lpmEL7G8JSYGOJVRJUdS8D(b572Vt3rBOUr3xS4j1KVtgfXjkQt0A)G1Hw39VMsxel0K5Kjhjhcls25hMJtYjEz4v9J7c0eqBQiIW8)ehti0C6pfymEqa6ZQ7eVhnjK2OUt8KNBLxb3CgnKuvGeYTOfcivQF8ma9NFg(FSkc3EiIWD0nNBwHBzRslXzb(y0zbcp)nywkt9BuOmEh0)XqO)tOBgD21G(2mOVJf0F0co1iuD7yBOFudiNwMAun84mIc6nE(jsGyrMs8PS5TnfqQjHNmdAC0hfIMYDEDOFUDN(AnmrqsLDGZm0ph9)g9rm0hLUjEbf8wEebVQF(5uiRZKc6JSGo)M3g6Vf9HOpcQK)x1LcxBXFHwLLHaVhDJOT7NiraYJ0Nw)fXQ(QlATAIei1qi4(tPtxJeBFSP4U(74JitylNhHK2a2n34WeDY7BI5IZjWjZhjaWSQlHzW8SCMCm2juKQeh9Icn0SyV0xas)QYSGW2JrMXh55qtlZH38nEH4vvNuv5CKBYzWCZMJoRrTqsu8SY0yzGNCgE8i8MfEZRAdXPeQbacvvLgt3RVHgrSNwnsO(nxZsLqf93Op3P)NHqVFi0plb6dcH(Ffc9HMKuZljfLkqhLxmfd6Vd93xkPc6F4shvb6Fe5b9pvaWh9pF93XFo6Fje6)tc0)x0)k6Fle6)xISmW8KZYWeklZQQQUSmwa8xwMvxEqxwM1ayTVjfRfeWAnmPJE6SnBPd0B3gXAjTyI1UwgR16xzfaQ91PqTEbOM92KgXMuKy9hiOrO2ozmHAxld1U7p1kau7jOqT(aO2ERBcpo91JD)Uznc12Qjs7AzKwWFNvaK2xJI02pG0823K7ZXEDhD)D3HrKwktK21YiTBET)EvUcG1MHI1oaG1KBD4gIRmCD7oLxJyTtAI1UMEAbpT3vaO2ltHA9dqTD37aU8P2Fh93GnJqT)vtO210qTUp0kau7Pp69GHAdaqnHHpGKBEpQJZlyeQ9UWmqFR1TuWAKCTQNrhYfYeYrHC52O8CyIVT(oMV82E6Fkfu4pOOkxkmWGSuxQyx4fZp005E0s(qiRbhauMHQZ3IcCkjkaGGXvfdsq)1s4Dq)ni6x7SAk4BE1VTqLOLcK(vbGu4(cVp2E9hUB5swF7oyUGasB4BAcKmaK0uSuVn)x9xuXdi9Y)fEB(7rzIDrcKYY8jXOOSm)Ya3J1VMSmvMGWrPQlwasoTPMcqoiaqIikglqAhoL2xxgbi1CHXO5KM4dd4JVTo(4)bbEurEfvELeFSUla8Xwxy8HMw1trh)Aa6O)6DmCC2icnoMBJOJjUW4Ee3eDyaD8tEx8V)Sc0p9vsuXnCbGkQzXrfAwvbvy4FDazmHTjMy312ByPrSNhz0pkA)O1(tQaTUp7QkgASoc0GHajykqi4eO3pXLvOWEjqH5RxYI3MZOBKbVlH0Tgl)uQEDhpP4yUWxcnf(kE095cNwvvuOlQM)J1WX2sQPgZHMoU(J4m97RZzqFadsWDWdcbu5CKSlbFKHbxkRzgsieluRsYZUO29hjfbi2s5S4h1ulAgIdD9P(SyhTQP0awi5ShSIBYjezIC6Hyb0bYuRI5oPed3KoXG3M)aDW6pLkZ0csCe2vxbd2vNekeqg9fJe5cf2)uAYIxfA7ZqvXmNWB4zX6(rq8MrYlepSalwNo1vibPnIduxrwcWPITfcLnHd6S0CGUnNZPqU1jVc2S7MlfRAKeCk0WYYytQsAK7vHlavBTusiDt58ZpRWW6(h68qVVB8oUs9jAiP1tQdfeN33ED2Rh(7W(URf(xVdxnzRU69BR26RZg5Q9W1xBtoSvl9Mn42U3D92SV7gRN6J2TDtdOrslaz)D5X22hHGx6tXR4rwmv3eL8Plz69U5utqS5hnwbNJ(o4HnzsSfnaelfoVefkv)Gav)O94AKX7E8b8Xpw5O6VLYr0x84bm080)vs8agy5WdilZTKL5wbwT3wwMBplZDapzTSXnlZDwzwMTaIXDxW97g4gVvWVTbneBh(xn8CnLJum3qs32k9qsfuiZKZ42o(fhjFwM75sf5(VoLCh6ECXJNFLNZTFowjrbRUfWA0HA4XiorBBwoQh7JxiQF(uHtZr0AbnFtiR9WQcROtqtZ5VoUZCV4bq3xwMoqBlltNzz8LLPlORQ7vLLPNZstGtIEIddMgsF68RYED1wRgTc14wRcis6IDY(u7krKX6zSf14wFpP7w3(XTIEE0ZHhUfgb(vXMlzMdBfc54OzZ8eLgRNhByNzEYmhbRxuNbM43BN5ysvBmwFDIrP(2qF8XSsSqZ3uZyw3MXyIN74Bt0FknjaokwHSK2IX4rNcbw9RYfNDzmoFnQnUs0jlnRe9W5Sy(xxAN5Jp1iuFdinFRmhgNR4iM5jTIThFWdSTXAVCXErkHgkxAEr07aIWqnF(Jw(0TJ8Pd3YbTVZFltbTGph4X7aX8RaoprMJvCRtzIxbgdm1GEH32cBf1JhuJHGHPRL5PY844kyHwB7fI5NA5L(KxYn)0JSKOOPwgsm65hbwzKIe6Sf6csS06Pg7(GU7WDNUX2hkKzzzIgAPA6QWitmKHSYYG3ID1W9XP6w2JBHWqivv4ywp56kvs1R8x329oVZEzRxjSUT5gBmrjJnMBbt0gU7cASruD75s66bVy5XSerR6LOEM5Yn8X5WUQFxybRHQbYXV1sDCTSmHH)y8oaTZbWxSDp7((DVOxNzGxGgXbwPaCnqc1a7oyhjehPeIJvF1iXXEUYM44s)MACPgbEtx870rvpTgceRSaU6Z3q9T)KDU3b2xjiqgteOjc0GUQS5vGDARln8hwbcCmGslr6BFhqvOrJ4pBMWpt4NrDnwEfG)3JPH)WAvG)4DwNx5oz7oDqJ4VNXe)zI)mI)gAfG)3aA4pSQg0BkXg8Y1Nx7JvY0J(iZzhzo7OL4SJYYelxMKLj(L(jdD9nVTvakHxtJsaRReosx)4Qt2H9X2NR8ucDII2jATV7QqRl1IV425PecDfdLW8dsZTjuFG2kvVqlR9ff4SCuJ3Xkn1izDLViHC6BT0gWne7mlZ9MLzx6BIuwMpZMO3RnlJ)Sm2jxRdEXRhYjhW)g2SFBnyV(gYY4wB7xYY4juHB0YC09LYdFsvozLnfMEsqajTnd75Y7RHlXQOr71gVn3hOl5rBxXiUKXewAclxsWsBnSaWYSmIqjjvgCOo)rSYGeG1TtpJ50JJgAWioS)RcXH75cghETcEzh(RRwBnul5QJLbQPkrnudwrrgiw)bvcms8aT5WO8LFW8QOix9IBYVVl5vR0YHBURREWnHvzLJZPI8k71P)o90BhuiuwMXxam0qUAQwh1IVyhFPoScnuFJKRn53(UTBVPLdWsFIZyDriO74jtNCu5WcXZdSO6MwRvyQp(MZC24mNhFfyLBEfnayi88fgnz7TW2G3rC1Nra4J(lzcanbGgbG)BRaaWP1aGSaaS76As(asT4Rr3rkhhWLM65AcaVwba(39JwbWFpdvpN2awXk2RKnFkP2)(f7BXpe)RsA70p1f6Azo(8B6me1CAkIAfD8mhkZXqNWQTLAeTVuJyDl1iw)snIoK29cerh4p8hZGEA0ZJEr00wRg9SW9zWpJEX7Sg9Ks0dOJJED0BHpXQWNTvNcRnq4ZNkij6NzwhNC2wL5rWAOxns3IEPMxRM(gqi4ZlR3uQPsd8BrvJmQkv9oeTL6ezom9C2cY6Pi640XiQ9ujPCEuhRBxpUuv96LX2laU6)QzEe83FaP6lo8LynylfNQYQCBwlooLrr0U7IJXcOsBfeRYQ0wvRhNfvnWSvAmn2MaDN4p7bVk45JM5rR5c7dhWQFVRq0CR8CCKQsxbT851PVwikPfHf0xy5OIwpcWjjnB)J7SV4(8W5dczd0bYggf9MqRfQ4RZXcAlbjMp9iUao45nXIp(p4BxEJ0SCNm3xixpXtL)CEE5Sia7HOC516aFR(D3evhZxcRH05ZRJ8QSrgwjKUg2tCzrAJf6Sl9JhSh8bmmzpjN5)ug4mA0UeuoO2xDkSY(RCWo5IYZEqTV7bkhK(DoAq835iYN5ODPgNvdG9OaaRPX9pIJgLgnqTdyeG9cwmbyxEayzz(Izz(szz(YlLvc45H)FL1KL5fkfQKL5RQ1v)yylEDYgTzRZiD6Z)eg7Qzm7PVAPNEDlsp9rWAoMN9orBrgzGWJpUXEAfZE6Rw6PVHfPN(Zd90XdeBGMceuL1LOXE6)6lIE6C2NR2jcWvyBaXsqjcWBiMFj(X5sQVNyL7T6ctpcUAeeDJlci6O4TVQB3oB3)O16v1FEquku0uKbgYSeSx1lx7(qdtfvCqf8xJKq(j3KAAPiCuaCuvoO7uKVtgCr3Ly84Zrs)GydHsGlz4ozvG85cyZzlfCnFBoBbFaU0SKmlx0Bo79CLZMMC5gTxvjcm7DPGjOFfo9io0q8TaHEWuSCjvuLftni1k6iYnVhcnZJd0mIs2BizyUKd4srJMr7ZFsLeIMYzVNg)8N8HBKW0QGdjJVl90qWs(p7jlLVdBL5ZIYlxMplkHm(zrjNzmUqFwu(exg(SOSN8Fwuosr0BwwAJ2)hJ(UO62CUfKuMxWp(8Tg9rmAlZ4WKLzm37)3tphYDiLCXI81wUXy0pKqZgymEH4wXh)8YtRGFoyUpEq5CgYWzeVg)5FdaR5Ecxt48aj92y97op)5RPu)Qpw0VGIkefAH8PxIfIuL0VLxu77x7l6fukVILpw50UmvRHHWANLJgixBeFTr61Mix3n(At1Um2v6v3Kgk(jWNhHQoSLmXULt2tFgrXMkR1VaRSwRyO0nhUE7oQRULL2AnKgq8jbG44J1BxUCfUBrNXnce73eiAcexCGywgHLdiux1v)nbqO0q(L7RUr6Qf7fSW(M2ETP1fC5Y6ckr415tznA5hCXVz5R(90ifEkGuOT4T19iT3sS6ACGsifwTjPGjPWvQKc38AF4vanNlNSjhdOfIfPvoFJ6BOHAD4sOfmT57RzuCPLocCf9uh4PbeyNkcI24KAjWbunIanT6Bta4LuRU9zWkVEDUcRgo5eC7lLr8NPvFBI)UKEQdmnG)ASp(b80)aU7EO2mI)(it8Nj(7sPTt8Sa(Ztpt2x)d3Fx(hkOr8NPvHDvX6iLLzmnBaBjymyzzMilZKzzEOSmF2SmpCwMp3fJ1F9CyZkSHEusmHJaoLhPCaOxynxBUDr31hhBx0s9ePnlZXV8V9qxi40D43wJ11q9HR3wT2CSCwb(v)EuZJyJ4fGp1adj0QDF7xm1IAEe)ls3f04DsTtN0dPRB6pdwT7ZmfwjYXhIRsTwUiHvA)ttuC)tODsVQLgS(XFAnvS)jZRn)sokxUuWzs67qkV3KCCWF8CFcTLSxUKPFaZEg0jTcf2HZCeCXPF6QkDFLlnVa2CfOhjTZQDK0E8ssCMJjvB5s80lukQV4uuW5fBbVsy13)K5kA4fZ7cMQlKw2ANVCAEnNcd9fKtF9CFig0m0Ghh7P1QjX64O3aD6AKAO8jJC3k6u0pZhelpa3sr(GR)QOtwJXgONd3gc9FW7H2bp8SyRHi)HJ7XWMYG09VqP6lbfh0dK5ZNlvqrDgsNYPWEi5AHsDbWUZazXPHxw9pP7Kpz7A1GoUyYJIQpNe96xyhDU)WwUY1am87oqWU87my7D5JWf8hSCmaJ)iS4yU8nqq(9kiAtgczJM7tJ5ItF5DXP)b5WZl6sd(9U4psC)HTOrl8hJ)YM0E8OJ6Ac(wcpEj0cMBuJjTWvS0cxFZ3)kWQu(KAKcFx8QeTVenevKtCFUKkHuWCFAUMzzIw6aWhCfyzIoPga8pbB3EHpq)X7mvdCo3TraO520yI)mG)EuxRG7t93d)XrS(EJnGVG9QOuIOaM7sJj8RKvjV1va83WA4V)ua)vNqeLKbJAN3tJgXFM7sJj(Za(7eBCfa(PQb)(pdWV6BSTg8livRlz75HFMwKXvswKXhllXEEa4fPkfVNW1xN9AR3g9MD8n71v3f(6SB5h6rdM(UamDF9fBK0D7mPySGgHPMMCXVaRP7RyWsY5JBtlNdKYCZw(pdWHCdj6Tw1ECmKYagXHMwCHjo8sVfx8FbaH7V1GDYgyYERZvDgfz8QtfRWCFXVCpODwMhmltZzz(vwoBi(FPg28phWM270hR9irc3uldvoS5V4PZgF4P7b)1aUaBFxZo3nXOZdgTQLhgDVzzCMLXvwMwYY0ArW0efdtnY68lRbpra80B9D3LR(73MVoMmp808aL2C62LF62)eRRat3(r0WFza8x)bvDeoDTdn0KDye)zEEsBI)mI)I(ARa4VNvd)nh(7wUsKE6rPTGIYILJ)N5XjTj(R4L7(NUcaapIga87Jnr2r6tUxHjcBVj7LJbOja0eawma89xbaG9x1OR(HRsjSTDv)UASP))</textarea>
+            </div>
+            
+
+            <div class="subpack-card ">
+              <div class="subpack-top">
+                <div>
+                  <div class="subpack-title">Только Общее (Мана + FSR, Тотемы, Напоминания, Утилити)</div>
+                  <div class="subpack-desc">Базовый слой, работающий во всех 3 специализациях шамана.</div>
+                  <div class="subpack-meta">16 аур • 6,550 симв. • 01_shaman_common.txt</div>
+                </div>
+                <div class="subpack-btns">
+                  <button class="wago-pill small" onclick="copyPack('01_shaman_common', this)">
+                    <span class="pill-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                    </span>
+                    <span class="pill-label">COPY IMPORT STRING</span>
+                  </button>
+                  <button class="btn-ghost" onclick="toggleBox('01_shaman_common')">Строка</button>
+                  <a class="btn-ghost" href="packs/01_shaman_common.txt" download="01_shaman_common.txt">.txt</a>
+                </div>
+              </div>
+              <textarea id="ta-01_shaman_common" class="wa-box" readonly rows="3">!WA:2!TVvdWXr19DV6Wsy5qIL8hymgyTW2izeosYw(RyJQoPt6KT8j59ozJDC6D7D77UDr3T76D3tFycPgrXrusduL0MMKsdvuiHgAQZHDSdfCAvsNoDg60)sDMGMotNPOKcPaL042K(zA6)37T7P7ojzSXqBNX6M5U99()()((3)VE3BfoC1zQwPALrfRrtX82GVgCg4LWVVSyW(AxCMt95fHFx4Bo5JcNdoxtz1uYD)2jsi3V)HBoH24wKuAg6rg2KiLYYiRP1q9KmPnXrWAyEI0ltYoHCAIpj50MQY(YjRNq1WQxdnDN4TfiuKasJztsNKraw(L4f3HLCgcTvJhUnPabcLljLqyhlzhzFMvNWq3XYiDAIsBQAPvSi6RZC)fmWlEqlwl87qjdNPEryC4Itocs9LM8XWCpjs)7axeR2fOLJFVWKpEDXJByPqSuZXF2MrAdR9lii4BCoHakPiMvf(ezLTiIDKnDAXJOQ5qMHxQF5e9RyzyAUc)P1o5jLTueJyyK2rZ0T6H1ojzPtWtZxKwMBp1LoMX3uXDBbEh7ZNVGT83Te2NXylYDHZFZn3LUdXkPCcYXP5TpEyts60rdj7K1Ie1FAddLUZA7CjnkB6YPpmXYg3Qo)4ogjgGN(gV3hkNMEsdRmYoy21mJTQXGH0s3LDhYPTjXgtwxJx0o8NrwtVd)o4wIFDdDYukzTyLeLsYYMGdbf7riY2STnyttqtIBye9uoQviz7iB50bSrytWMH7cQfFwxfXtQPRzRwkzl5e0w2Eh(XIDkh2s5WDx(uYzDqGrpMSIQmo2Fj1sv(40(vJtBC7SXLy4r7kX5VSsYXYAtIQtWPRklzI0Y22XKyp2CCBn9uPrewWwpyRHKYKf3IwdSZyXDq4QUZAGDvUFBtscEcCpJMyehlTuPWj8628yz1DZuULBItpInDtOlf7kHnkjJlrn5plohIBMwEyILeosquFqICAh1XviXZMmjD1YkyGU7TJ(6EgCcWyjmwG2q5I2wRHJenCKwLIKVOETiyrsH7nq3DlPJcf2vwDINQQr3ak8cvbLLRHTFGH7lLUXHYSl4gGLcLlavia3Opyz(GkHLdFi87nbFy4J4dwXtTcZnmRCYEeHVckl8hJsipeCgrUS0KpM5hTywM8ui9COadYOyZIiVNdEXjFyu25SI12ryP6Wk80OmgLHlqFUNcK6eHZJ1(80KyXNJlWzw3LPctoc2HNdLsphs4mMB9Y12xeEr8BoX8DWfmBCo8)uSbqoKJlG)YK5rDeSz7lGjVG59mNQqNZxaopDMp5NMUMaFBrSU01QxCEMTu2ViBv500Phof8gI0rNzZZPcJH0XHeR9Fu(QcoKkPA1o3(bxtof77fHVfCwVkAUMzxt2dvp4lGL)Yt(zkH(xGVgHl)RQi60bZzXv61ohQNho7Kp8KpI5DnF6nzGJNKUljcphBiEgZD8UX4xfNWNc30UaU3n5Pqq03IUGbvRcRKPWfwfSAynWndRDPWTSmyD(GBTi9HW6xBzRCC42ppChOYmqCnWgIb1Sd4olvNcSL5q5UNdL63bCpUQBGTwj8rlhAOsOXkHMscBtf2EmO5nd7a2jSlQAcy3u9bWEy)(Xy)U31TzyFLd37PHwq5F4xcAf8dTbTdbGoGoHGqxW(HduzCt0UbASty09qfApik02)953iz4Jz1vdbHpbkgFdwuLhXLTKgutXr97vvCvIwkvN6yIZ7DjfljVuu2oNHLg2OmDYJhShPUowpHI0A3woKHOgegXZw0uUecBK1kbPPUdFWrWUHBPjyl)(N8168BSQhiylV2B9i3(fo0BhSLF8XR9NoXJFCFJ5XvtiBF7Vi9ZxkylV12yF857suBwuJt6kZPTEopUpRhLFeTjR9NndrxoEAsNwYk0XUQ5kt5MSNzNmqIzSZyy4O2RLrklcQ)oNbQqhvOMiTMzm)AOfa1XO)g1wtHij1vNbJmolFcp7N(y55t51Ve)OPeJyO(xBQTszhIQLMo1Kir1)jnmYiizJ7q9Rob7re(6LzTZAVTnzBh02HFzRJ3xx3ZS5UNW0kmoRA5TD7BgwE)OnfLdAOqAQ12BphJuqnffIUuOahoG0umksg85SGzvfLNwp)T2xKECRidl0mVJocfGufFSY9M4(ekm3rfYjRC)ONaeLdQPx2SzKhQmZvGwfB1LaRC1sjjpK6mMUR88fWTS(Lu2hCsCnES1aBCk0A3SakxcOFkeoHrxpSrlKcfkpb9NOdOzRHiPyJXYr)zKn14wnngKyXjLe9y0CfDyPDsXdLvwH6hPyKitLVmQpz36SzzwL7PViD3vOaJZOwawILN7nR5k5zqaf1rPeSnd)TIzVeVT0gIOWi(q8gFq0pVJyjBoYrCtWh)0LBTKddlFgw28oe7V7aDezClkmGqbI(d1tOatW9roQjLJX7kuOasrP8nfN(9X33Vj3Sh11HCZvWBAvzfJbN1LwZQlGSBvlMOBdS(LyEl5xDJYDAmQPBcjhTmefZBFEyGwIBobZnSqmyArsOr9j1NzDlepkdJ(7OLiQJkcgvnsRuH5gxiEttsjNy4Ojr3GTunfxi2YyOeLQbiM5DmhwCXpUzhZVwQqzZeNyzULfK14APIQZyYTeZQAnEClYaAyFWRT9O3gke8zHhpg8eMvrbPeuMcbN0gytBcTZ(5Gp)Tc)MWVf8fyWn432h8fHVe8LFimkMNeTMVC0U)jGFp068tNJV5Zu5bpt6LapRa8v5go)A(GNB9lb(dGVo88cWFOp4Bub8hPcNjM5MNVHFbdcxQXDNTn(UXUcUZLro9SBHcZ)kuH1HjgZcDqITfDAyJJrL5zrb5ghvEHA3GJIsWWUGv7LJ6r(sNYnJbhJ7guLRWPxUeUgKYBhQudsEbLgfTll3eAOJA3VPbUIm6ZIRqoT2aKyWEdXT)pkQXcT93MuV0jl1lGrOCrJeig1xGXylc0zVWu0cYNnM5QO5TiNiRMfHvBQMiEWlmU46NJw4IP6mSHqCBdR4udfQtqZtdLRndBhvjgtRRPgBOHz4l(gyTLDmSwx17DIcBO1bG5QlABkpN1S39nIxeFv3OvwDwSiGd6nd1xhQFnO)n5u0SV)S6y0BdqAswFyZQKzPJWJoIo48n6hJ6Zti0NNWNSTti3zZzg8G6CFEGOqSVxvG8Yyo5S8I9Xzz04xIdjafGajHuG6(Z7CsWwEt6(4jFTGTaC)cd2Y7KK9b0qHiuC4(Psfcq)QqASnYed0JbgQGjkjX1Qd2O0cU9KvfgqfguagkgmmCs4b2VV8nwWw(bU(7aFs4bHpf8RaNsaEiye4HVn4xTk4reGtlaF6YGrldEuv4xtfESpGnwUfks7Zq)5x)QaZc)zZIvrjV4jqRpgzYXFWKkZztT4K1ub)vkHkjr)qB84pTnL6luxyuP0aq5XN2xBTfiq7bAFp8OCRxKXqV9Ceu1uhsbouFbcfjFz92DRhfPZo4NUc1z0J0Ju3Td)ndvrLjzihd9ALtNM1921lY6Y6fPso1lMaD0QZ(6Q96f5rz3EDvkIF0sYztCF7tSM5T5Rr0rLOZyM(H6ADuI(aBnn2GhuwxwCFI6APNTCV()JxtnFcSShqKkmHjsspveCCOkRNIOGeCSYseFW8v0IGEkQZOYOHE8vjlrAJeYPf9MGIA2sezfQRV1oqDLw7be)uSHJOSUIOUHJyTA22KeyPdiNg7ok5IOGTrDZx3Hls6Etp2iVY5UCTqBL1W6g6YoJn(MxnU9D(bV32qXlV8EpfXHQ(b77ABlk7OPy12n9w7K4WsW0XrzSordlX5qnFJIJAVwSOoB2o0OFCNbl3g7stKq6ADRqjWLcArJ(zJjkGVwwvRJnBDOtUAMB)q)GMZeJIDKOgUnAkRzz7vtfJ5WSB3WB)IA7switSvkp1XiZttzUH5Fiu80wodBnUOglbB9K3yj8wBlMLmA6Tvax5ZIm2Wc2J4CH2D3772iJ(Pq0xEbIf6d6IKC)lihuC9vk9sPvyEV0euwyUsbfRVAbeaMhGod3L1kpQRpSom8B95Rw9InuxLZf3v4gswR6kalsZr7wUVKZduKUtmhTySTsCKS35PS5D)6YUhv6k58P1e7T5U66PfchJZ2bZZcNotNkkYhb9eV26wy1VfnmCvfthU1xubfRvU4Y8cGnctYcLcPrRutX845EdwEZfxczitnEz0rk1yboeU7s5IgdigrpzodGlV9HcOZvsJeVe3s8HLT0OOd7AEGhKDus0Jr67dVkmTp)ke7eMFURGdJDpISZF7fPh65Kpg7apzN8wo2PQ(st(4IWzXQYonZZJF)MyvViMl)HZkYy8fyzph7ekpn9usZF8W0tUdBp2jdcNzRJUfQ)D9G(3DKwdOSJTnWbsMkTR)DgqSwb5wHYF7kGk27sN7HybdM3NCWig1LSl1pHy2k9y4DKOBbUoOnscdm(pJb1JnLxQWdQHoqpHxw6)rJQ5Q8YsdEUDnB6YPsmZQrpKBZTe0RujAeGsZgH))R6c3EyUWn66YhvynBY8kmkWr4rbIPFgHRKq)ga7JxcE5y4g8QHVZsH)eb4p1hmXLn0iOHTSz4VDhW96BKbCXJJBO7T4jX8aXNfx4ZEDBEeuuZKgmdKfENy8Aw)sG3UPwd1ECMJK2BH2yWBd)JW7iWtAUAnDB6F5rc6P(jrSzNZKn8o(GF862m8pbVf8o4G8775fU7H)IRkVhC4D0vbBuI5ra0M5T4nre9oDrXAzEGuhtG7pNhUgJ7qYzi34D8tybSLNqmZvsZtgcd0zwQQtLIOtS0segvw1J(4uDwTMEq5HTnRIYErLglhLK3bqk5yjJoB7WI4JLo2ywe6F(MMEQQ3Mz15ZKp4mm2SP4rn6wIAXrL5QYGgCg1Ee9plCTLTYuCb1Erbvh7DMTVq3)jmou7LkO(8l9kvqf(79ID61JbVrm4hPc)dXG3mg8wlksTGIuCPapuEXsmWpbU0CfvG)5p4KkG)fOn4NwaWh(z34D8xb)RXG)nv4Fh(pG)ZyW)Lk8ZXW()VJb)IQ320clbbFtlim)iUPfkdbApphODieOTJt28HoyNnMnCF9wkqlTVfbAxpd0A)lFTIZEwootcXzn1P5jA0mrYJgosP4S6fweND9moBJ381ko7X44SWioB)BB4oAn0HAskGCP4SnTim76zywKN5AfM9v4WSiiml4Hp5bAE)buosVDxkmlZIWSRNHzRT8VEvxRaTX5aT(qGMv79VJu29VTDNjyPaTZTiq7664aEIGxR4SNMJZomIZ2DFhZFiNJ29r3rJLIZ(5lIZUUgN17PUwXzpXO3nfNDeeNP3)9zgqRdNH00lfN9ky8MVufxjanwRw9VHhEl2I4noEl))jEEaX317ph)92)e9RZresrmCizOOc2PA5qZrp3(yJLpPVzlHDCBikzC(172qNyRwaaHcQkgKaZyExWtaVi7Q0MZ9U8o7nTTW7llhiDFiqk(HJFa5(KI3R1Cok7UfUQasR85xeivcqY9oKgSLFWRw5(mF6xnyl)fCnyxJaPPfwoffnTWhk20c30sNw4dtbktl8rUwbi5V40CaYrrascdJKHZ2CRMhONsbi1D1PO5ClIpkbF8D9WhVbdEu5S3j53pXhvCvGp20LhF4Eb65OJJHOJJU9M7pLCc9DoyGsrhdF1P9i1IOJsqh)WxH(5VSGRI(7NOILDvGkQ7Dhv4(cuW9e(JJiJHBC4H3Dd9f38ennlY4OG8rHY)Hvcv8jlRyOrfmOHadsiuGhWQWBO()PqH9ZGcl0UKVGTmP37tWRWeDRZ3RZVc3PsBmOF6pXgH(l16(uXZ64yO3d)s(tVmJDM29glhBSuEjPn6FTNMbpdgSI7wdDcOQPynNQwI(XC2lDCwjSxgTQyP9ZFf)y1im7fumhnP7nGwGLX7Qtpbnt7U3paFSwUd6D0KONy48x5WcKdS4VamBGlmSApHHGT82EG1xN7Z0Lv4iU)EIePNdYKqqh0F3erUAH9FwxhXRg2448BtwR4mCc618ic9)DutpvCDz61307UhyUkAHE3zLWeh6R9G9AOfnbVf4)JMtzZECqnB6By3uzKDsOsS5LnTWwnRIZCF2KW8lMLTQ5QZttswVFp6XUeU7hG(NRYPOeZCfSXqb88MnTTM2o(T5M2Dd43T3S)D1422UuJnS9T1i73MIV9g2vZn2a)rJ4JDV7T3yt7ENBNtX9XU5fSt2ka7VYvJ(A8Xe4nVzn7oSmY0l7(80Jf)zVehv2R3JRQGz4ZHoKtNM(YlGclfgxInxQ)4Ou)ahY)jgQ3HowiTbNpP(BD(e6l2EGaVnL()t6ao27fDatlS2PfUfuv76Mw4wNwy9yQBBE5DAHBVQPfUd0nor85gqTX1G0UtCHyJ43nHP388jkM3K0T9(TjPc6KXZ)ESDMRnr(PfQ9dkX9FzU4oU94xJgFvBZCeISPHUyaD6L3Wj(GSSWDMJWjCanDfjTmXZsyxqbxQQwUjklUTNanVLFw6MzNudObNwOl4oNwy)tlCGPf6g3QoyztleAcEfALDLWrJPX4HZd)IM2wdn4kQu9a3WdwTD8g36236o31)d</textarea>
+            </div>
+            
+
+            <div class="subpack-card ">
+              <div class="subpack-top">
+                <div>
+                  <div class="subpack-title">Только Стихии (Элем)</div>
+                  <div class="subpack-desc">Выброс лавы, Кольцо огня, ЦМ, шоки, ДоТ Огненного шока на цели, Ясность мысли и Покорение стихий.</div>
+                  <div class="subpack-meta">13 аур • 4,237 симв. • 02_shaman_elemental.txt</div>
+                </div>
+                <div class="subpack-btns">
+                  <button class="wago-pill small" onclick="copyPack('02_shaman_elemental', this)">
+                    <span class="pill-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                    </span>
+                    <span class="pill-label">COPY IMPORT STRING</span>
+                  </button>
+                  <button class="btn-ghost" onclick="toggleBox('02_shaman_elemental')">Строка</button>
+                  <a class="btn-ghost" href="packs/02_shaman_elemental.txt" download="02_shaman_elemental.txt">.txt</a>
+                </div>
+              </div>
+              <textarea id="ta-02_shaman_elemental" class="wa-box" readonly rows="3">!WA:2!TN1E0rr1zC2SKejATKaerKJSIHuiAP5beq8bD3WUSbYlNDtGqPNDMDN7UZatMzyMzZl1wiQuSqfn1QvS1hBBT(O4JGwrrG2yFEo9p(21QT1tFy5p6PhR)t50(V90V79oB2KLGkn1Zr8K9C2zVFpMV5(433Rz90tv9vLCvYhW3YvLnxg8uWlaVo(9K(c39M8DM9(a(GNi7iWXZE3WXHJ3yAv5XwRDRcBp(MdhWE4mwKuQg6rhYKiKYYiTP1GDMmPnXXJ1q8bAZtWoHKgXRGKMPIK3XK0tOyy1LHQUt8wc2r0GcJAt0sYyax6z5Idzj1hHA14rAriyWogljLrehljhjVMvLWq3XYqtJi3IIQMSfrFjM1oPPEXtBFReokCc4LHxFvXJByjtSugJ)BlgAgwBXJhpEZWzeuofXSYi7jTKfXxO0AA(2MIQd5mCPbKsSBzldtZ5hqtD4HLSK9f1WqZr1092JOomP0X5J5BaZZ9j1Qos4nxCxlWFWE96n8gF35W(mkBdSvCTzwBR6oeRKsji7KsBVZiMenTyDi5K2IelGMHHCBPTDoRkvnDjTEiw24XWRKXXir)8XxYTSVXu1tAy1NKdsw9zSvmgOdvTwTdjPztehvsxLlQ5a9jPQhkGdUDhq3qNKtoTftsmkllBcofKThHizZosGvmoDiEyq0t5OuUGTJKLtiOgyfqTWNdwj(7QkpEsvDvBLIzBjLGAz7MdGIDkdQRm46klNuAh8qVttMOkIJpVKQPkld95QY5LXoDCbgwZUcC9ljV)rtBtIPtWLRcBycnjBBrb2p1g3wvpLgIEc7VD)Di0xA8iQAyDIXDqOOUt1W6llGTjjbFaEMrhyoFQDWTmQrJrflo(KPQfA2C(ClglyBbBhbV(BdwF1WTioIJLAQu4E1sQD006UeLz5oy)Jytp)Av2UcOgbjC3TXaPXLFCtnPHiwc4taDgctK0CuYitINozs6gTv4GT1vOUB7m4ANPseuG6GJfRf)rIglsu)crNquxweuKqKUc2wBc6OVIDfvL49oW1Go1qLqjJ1P0W940PsIbU1bG5cLcL5bk3dCjEH55fQaUu4YWVFg4YHpRxy(VJzn5Dx8bhbEGn4dgn7bHxm7EHtLDF(qjVamw2dEUADe4uWjYEOS7hoLpC4XGtM9WMRSyTEsK40WjHxi7H9H(R4TGehh1S2I18rPMazCs0qheEvFzpaQ9RzU8I17HOeOwNQGoRUyDEmkBC(VxM9oo8Y(YUVjcq8QMxFb9Fm66eEn8EE(S7JAvQIzpeoxZEqKXjGJB240P9hYtO5P7EEu40zVtMANcN4t79vxH7JUZH7VN)DMjTd(aiJtJA(ii5lL9WtD3zA0ldodgHZIgd9y0v7K3fZRhoJrXNi7HZEVzVh6e0hBYZUvOkfybSGPWcHfbvdxbS4sHRCEWs8cx1uI1blDXEF8lhU6xbwggOc8vnCnIWYBgU2IJxa1DoCUUZHZ13m85DdLaRUc4luguFfqdvanUFOjfynIWArxxyDux11jc3a1xh2a76nYUEtIWnt14w4oZWgxsTWxSmW)(HaOdl0cSjiiec2megAf2cSvOnODOJkIBI5iWKwEoqDu3SUq3mN49qCcAfkOEC4lJoEZnGkgetyavzhLEJRqutP40lu2Hkhk)2lzQoELIUIbg2WOVWB8Lg(VU5NBH3getmd92JyK2kbzPZ5S7Mqm9tJe5iqJplIXkSPPeKCikwQ60i)eLrsGjKKngqxmx(rrgq1KioEEsAkofZfMNmkzqNnPAlfhtNkAwfgdSfxjTBiJpicgunFYkm9T8UWmpe52v1lPaH0GLWIE63LbtUsXSKgu5mMwgPSi228fvDlDoL8XhkOHTunutomejnPln7QU8bwcuJfYXbx0JtVeRFvBvCPlokJIEz5RWKtKelZWC(HSuh23TMwsMw8HVOrZnHmAY(vuGKfZUZUJ2wRDemdJBH9nonVeiZfWjs7yqZaNyBu0ra)i5z52sDqImJ5(4gFaSaITzjzoY2ChWN509v1Kdbx6zyKtufva)DhTZmwgo4zh9WnqhD2rWX5fwfZKxNvoo52DRwZLSxxsZ5ZTOIecdkuIKzvtIT7TovMUgyPZX8kNy7mgViKyMUdeCu7JiBE1tJcujUuEmVMZNcMwKeQ0AC8AUQZNoYdHjbvteZrbbBkiCUCZAoF6QrsjLyOyjXYQSum9D(uRpd5yuxnX(HAgLcQyL15wy4eWi3Q9IrqNmyr5POLyuAoxcd(MSBvIUGI8uCit4n(0pm9ZrM0a3OcE)BCeCknJbcqVOmc9kf8LlEAhhd9oXabyHfJJoFBwZ98tC0u5hUfmm8)Oj2NWBe4XJ9Ye3MQoXUYCmZPOMy3iLDPzysyL6vjBCaEb0S7icR0(XOdZdLye5bsJtj2KB5KEzwoKfzpPj6jgAIhou)gQviHcjXUBg87DK(LSuPbJYyONpqKq)sAPjETsOiPNIGfzncggbD2CgciWrfRfEg8oV(5apBJ(7ytXzMYUoQXGNf(rWr9WhAUivDBAjujuXW2ceBwiiB4OEHNdJ4)8GgCuCN)TtY(mrUkVElyFm13lEUgEmw5DDZcHoH1OvSU61SA6sgNIqJp4hPCrSszL0u7NiEUPL6GNw6aleRIK9iHqMxz(9iFD5gz13kzDlSkAwRrOMJwQPin31OSBQdS6Wfx2n(m5OYMGJO5cO0KbXc0lWvjxkIoXsnreS7Ho1ZqBIWV2asdzBwjv9PivCmkR85HeWM1sS7a0OCSffJuCulcTBdS68QAYSQjiIrpnLCmSw(nDZS51esuWeT00W0uUyQ3XKvT3vADSjI(jnkPpKzLsSXr5vAJzSq4iQdTYAARt0Ym4PNVvm9CGDO4e5gI2MIXE4PNHyGyVGenL8CN(uYq8jNpgsS05aYIarbsQaPebfrqvb2LiSBrqJfPh6ReqVeWqbmvG98XCcoe5udyrtQb2aEiNgZDb9ddadUcyiyy424tPB3lChWxb(Q7d2lSpyeC9DNWDb3nSF4RHJpGh4E8aFDEHBh0lCiCn(nG7foSh4(8c3F5WOkW3Kg1dlc8BjcpiwA3dvk8T9apSx4iFGHQG6RJ7746VK3rBQoTtVtfm2hUJ5hvVk4L)G9MGFmwE3RWkZ74mpf4vrpKfbVMiCcfERfIWPvGFc8tHXfH3OQMGFgIuHFErOt4xa)s4x5f(1lUKQUpoStGc76PJD1Z20AFl7yRNdSZZSWUzHDfGDrxYmb0TGo5GUiiOBT7WULe9S1T7OVUIbDnmlMBwmxbm3LSmRzuKU7Md6IIGoHuT3uyR2L6kD0IbD3)SGUzbDtg0TRzuKUDWbDDJGUU7ZO5WKEc34aXlg09pVye0TLpzd6W(pHhb(okW3fEu4XeHhFABOeEIkHmLcFVkHVVc8d8cpPh4h6bEkVWtpL(((4e9(HAJJvWgV0fqpA)VG23yTZi0(X4O9EO51tVMbDgUTghyRbkG2BhKAhk73ucuEFtfTx(hiAx8tmO9Zpq8nZJSE)v(Vh)W7CvEZdafNXaWPZfBz))2fJ(UONjaR71fyTaOMm2Keweh)PTKgN(VifL2sn2JCCDjApWmehc3mxivOarsM(cjIqCCqDSRMkACUf49RpUn7h)SgOZ1NKtcfInxe8wMvYvTBBc71j06MSvmx0e8eK03DE(INf7ypi9fhW5ilAoF2mys6SeHgAUX10mBAZE7cQ0)mmgE38kuTdzz0xxS)mSoT4)2fbpwOVZDxVHC81yivnhILD1X7Qn)9guq8m8zuijnn6l5frztYR594EnBd9AAT(uBo4270Q)wTl2RXZSonFA2PbailKlVVb8Mm)a43cVf8243FNc87fH)Gi8oueAdn3m8hDHLWFAk4p4pxn8xeH3DQim34YBhryrKc6p0a(dTw0gfHW69Iqe2gUGryFAfyuNqt13qZ1ZUU2li4rvgC4rVi8yhj7nQDK9KkYMxBXfP((vCUvPEXoaPWF1B4n(gCOY0cqU2lcaiXDKSsrCGWwH9l0EOUBJJv(7tdwzxbwF9RTE6LgPxAsOH6xZAwh766fA8gASX1FHbGCBTEhiakAWuAP163kUEQcai)GKFOSnHaOBQ0p90B9vnBV1ZWERhCg9cDEAoQ7lr72OFTwBrQ5W7jqpfJ6URlBwu3SOUjJ6(pZiu3OCu3oruxxnTERTB2shRlyIPlw3Rx(SOUzrDCu3)6DNrGU7VQ(N7DuLD8gw9Aw96w))f</textarea>
+            </div>
+            
+
+            <div class="subpack-card ">
+              <div class="subpack-top">
+                <div>
+                  <div class="subpack-title">Только Совершенствование (Энх)</div>
+                  <div class="subpack-desc">5 стаков Оружия Водоворота + крупный сигнал со звуком на 5, Swing Timer, Шквал, Удар бури, Ярость предсказателя.</div>
+                  <div class="subpack-meta">18 аур • 5,510 симв. • 03_shaman_enhancement.txt</div>
+                </div>
+                <div class="subpack-btns">
+                  <button class="wago-pill small" onclick="copyPack('03_shaman_enhancement', this)">
+                    <span class="pill-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                    </span>
+                    <span class="pill-label">COPY IMPORT STRING</span>
+                  </button>
+                  <button class="btn-ghost" onclick="toggleBox('03_shaman_enhancement')">Строка</button>
+                  <a class="btn-ghost" href="packs/03_shaman_enhancement.txt" download="03_shaman_enhancement.txt">.txt</a>
+                </div>
+              </div>
+              <textarea id="ta-03_shaman_enhancement" class="wa-box" readonly rows="3">!WA:2!TRvF0XX1vDpATKIvOGLSTITItYAhBvBNeJ(wYUnXSR0UELR0k5zxjBjmSZS782DgPzNz0mZQpCBOXkXgtJBDQAOLA6jnvPusak4kSjF4uxqT0sBtHRul09K)bqCGdfYPNd(CG)HEcCFV3U6B5i3OK4CQ05OzE333Z797EV)E33k0DzPltPmLZ7D3Akw1dppCz4vX))6Ed1vlEN5XEAVWxcUombC1PESPopCv4Rp1zMAuuMMhwn4LGRwtgnLjoEh93t9dDC9bvmh3MKsZ0i6iweXu2MzSShUJKjDiUc2JWtOVjrNeY6epIY6wQYEMq2iHQPDNMAgUXBoq4ObehZHONKLbCN3GxCqB50eAVgpsZIbceEIK0mI4Al7k7XQSeMgU2M66eLMv10vSjgvyD459bT6(y8Up4RI5F29hpUPTcXwDc(7Mn1nTpMGGGNX5zeqjfXQ0idKr2M4nygDDVNqvZLmdVu)Yj6xX20YAZ(11o9PLTv8g10u3vZkxZJODAsHtYtZxu2uUrQvduWZ0XZ1d8b2JhpHoY)0gy)ngBrTv871QYwnCj2jLtqofv25urSi66Xcl7MXMeZVUPPsBzCCVHgTAgY6DtSDWTMxCCxZedYtFhpYzMqZiPPDAzxuS8zCunhkSMERobL1DisJjBOXlQb)PL1mc63f3c8ByAqMwjJnRKy0SSDi4uqXzuISdBBc27K0K4geXiLRAXIoUY2UbH9a7fQe(GW(W37V44j1m0CuxC22YjO9Std(XIDlcoqrWdu00YzCrGqhwSIkjooEj1sv040XvJN34ozIlYWFoLGF)YkNBSmoKyge8ZvLLmHUSJJKi7vLXD0msPJiQq(A3xyX0zWTOYHgLI7IWtd3YHMkYVJfjbpbUNrtyTzA)Glz0ongTyPjNVuLqdwLX7XybchYx4Md0ocQHMkhEePrDT1sLcxTQOYXYyKtOi7Cjo3Oo0DWwvCkb2JOmU(wJ)m4cqClD5ri2I4yGQiHiY6UQJRqINjzs6sTDOaT1zWUABg8RNvLiybAdprSM9fjASir9jgD2I60MGfjgPZaT1MObQb5uszjE2TC(DHwaGsHcMW9ywvh2j9joHz3WgHcHIeGIfG7WdSjpqjWDc)s4)Fa4xg(v8aB(zlZ6dYvy8cJH6rxHPlD9PEm8)rpSx4Zbxg11UiCfVvVARynR2kw7QTI1TARy9wh6MuX6PMpghEk4sWZaJHgk(m47XPPHNzx7pFtXoCC0yYlJwDqZmEXo4fPgGM6SWLXM8fXo7YuRntDrV4G(4WRaxE)w3D(rLw81Hxb7JNhlHAu6AwnT0c)Zytj021uxWl8nqHRcxzQZq7lCWUmAs7QW1M6Iwhy5A5zq7CZ22xDQNeZ4AWlzDV5R7LGNgR3ZHF8xMo9)At94yJFjR6wy5RYzWUxyRUeolU2uxyQZbx3lM8phl7IwExyD(CytFv6CeEzVOrACABTNfwJNH2qQ1BmZNCUATOX63NnLU4c7P9LVoFf2e8cRCVv9sR5IxtWTZRGf(1WmFIPEI9dLPcBH5Ha2kSnOC4UGTxiSJnbv4bU7fyah252lyJVoCVViCFO1xWB5WUKGD3aC)l2iiCGLKZdSKCEWgGhkN9r4GLa)QfbvvcuDjqnNdQvfQtcQhThbnsT(0OeCiQbm4WSNFi2ZpSe8W0A8iC7tWrQOs4xRiW35a)OniOzOfiaeeokecAfog8rG2G2HWLe3cD8HENfo)bOgo6enCKrUNH91DQWbjHH4OPKn6xdTmloKMIRA)XvjAPuD3gu0dwmuC9l0ssXOTf)N20mTaOinoTvrmZyNGiCJ(jelFuJQUIuxnuJEouVBYUevBndQtmI6OjqFRkMdzOoD(urgsZIOozErQ3AvRTMxmkzy3w0CKJJSfKSkdnN3CUsA3ubhic6FG53n0rEHpp9Vlf6i)N1Y(ZdYwrPp0PkrPDnJcMtqE4cyog8Lldw5Qlol5HvNXY2mLnXXH)nEGDUHcENdlu9bkh2Z0OTFkFckXbdLbH9mgndgBJC8vInOMJgUAiLJesmcUGbBlVe1ZxHtNtWKtMlh5LyCkC5LwYY2SjUYP)Np6F6w)OEOWZA(SRkSjZFTSU2GePLct)uCy65XVVXrQh2exFiSysQpZOi7H(rh7XnqmZGegcgrVwBLwOirwHUXhH46I1XPCArtY7Hii3NomM0H9YxcAJNgj)KqL4WlcoRvP8Q2fYSH5QUfhvRTnBEIYg9NpFPBGZ)adJmz45GqTnZMbZRohoEDv1u9vvp9vDhQj81HouDnW(kymb0OmbcxcQlADxAobTnt3jJjqh283DsCLyANuTsu7CA(NCqnDKXNt5X7SnF9equ6gZnPDX1ghP8FWmjpwBD(IDGekKDnT39J8WZWZhPcQtbqWENqrZPVmgSLMAKngXQuzw6OC(lO6dXdTou(kmkQ(MJIQpfLoqoQb5uLO7woNQDIIM8PO6JiJvK)kJpDmkFAgD6d6MsMBG54ObMMgwCG6B0AWiv1l3adOaK(HKOrLVGNL1OcKIArbufanvOpvOFvqxfsRcgQGPeyjbdSS64GDbGtbGRkKrfg8DbvuyiuTegggrcon694Jwi8XeGh1d8BTwPlbF8BUoe8yWzGrZRQapotTaEc4SW5W))TvHZlb)osWN4WWtcxa(KWNkhSeU4cWFWtvo8PLGXKGptHWtJii43f)U)SOB9FppWNhUeFZue3mJF6gRU62t0EyXrw8MPW67L3MTxw8kVxgb3l9h8yJC0ed0B8HhEX7LoRVxEB2E5Mw59YO4EzQij7TPirDL9BU49Y)13g7LFt(wyOJ8ttY(7D59Yd)Z9E5)gShBKUukDZH8tFink9jl6wwAdt0NeDYFumhwGAKglv(Kl73mR420mioLonRBu1s0pk5u44SsyrkPuwA)84pXArew0YMGM8K5ILgtONCctsfAjx0y8W65G2KbYqmsmsOJa5o2XTZGY7CLbLDHGYiDgWxRIdwvixX5aLPHKPzolM6MckLyGsjqxcslnFqjEMS35bHnmQIzmhkVBjr2lRMwnmIIqRQZPcK2YCiInr5GMPsnnR9XsOkByq0J3UmEMc75HXp2BbgFPWreBdFr4zLGV00XZ46AA0bonqMBWZjbFzSfVCELH341O)9dW1R)GsHVsHWFyPWZRcVGh4psa(JfG)epWxDwC25RGRX4IK6MK(y2dxmgtI(y371IlK00W1AZbT1oT3JNrwHglxVrJo9SLrJt6dmNilyxD0v02AnCGXz5MiF8r9WL5hhXAlCHmUM0GxM4e0ZG63hkEdEFHAUkSmpdVZhc12oHTS1ONixc(mNEUnTKJa35mmXzdkTFFDfTJXTnDXZksjV6pChHdmjpo1XS4HTEAUyEf2CI5vzT2mVhvLvYBWGg7aRYMx25A6cZmxhSZnyTJzxoJXJFBmRCjeD1stuSU3LPc0sYjjyTRvQcw2KeA0Wd7XA)RuDugXqoTwIyUQiZDv84ZfBTNvQU6KuYjgjwsDttBvlVRu1sBQeJE0EPB3Tvv2cnvzfA1OtZdrFqZ(6tRzS0tLwMO74IhPl2qezltd2HDom1Kx3OjptRAAqporVx)oCtE20dfgx2giFRsHKLYS8D3l1Y3eM2AedxMRGXd1HyR92r4O(AZ2LFgRrZFHetNldEuiQPTiTpk255DD9t3kZ9xOJ8V8Jl5HTEUFCOJ8DyVlXZy5RvnOwNGNBmxGfY32Vm3Z5s9Lg6i)7)3tEXtTV)Nzig0JGFuBzf6Cv1AlPYLSJ5M8WRpJtAttx1oZfVePjm5MNsORHgWvuhJgPOyoAke)TfiyuwGJMNbbqDNBWp1eqEpaPeeDSKT7hp9l9vUtDATV528AgTPQzKYVS9P6Q1hAoPhkcTbJZAwUBKzwJI4Auo6PZWk3VoXqHEq4A81sltWYkKMIcXqmCGUdionlhrt(hPGvPlqM2o4BNRvSiMDp8rLzS6dWN4ClaNuy(s9i8EaFQCXwIE5hCiW5wGZhpRkcw5U9Vy4b)LRHIVRQIkftOss0FdGppJoOSTgfSyRzikBKIioOSEgIGn1nykItfvoQLTj6vWDe4FeEZJnVTLVB(rkxcpVTmPeMBsjj(f2ceCIidHidVrrRw2J5qttDnjmnnIvZkknRvhUHcoFMtGk3bgX)i(oPEOgR7qZXNPDiz7qrVwbqXPxocnZUIXi2SZn8EnZMIUfOE8dZt94n2h1cW(94HYsaUk8xibVisgaEj4LHx5(GRrJ9pF6FDpW3a(lH)QZatcFt4BHRf)1W3g(oWFd8DX0Fpb47laVgpE7)apWFlUE83bamLamTh4hwm8JuH)EPfmio8bzhRYbXQ0wdhoGym)DenAhTl26rdff(E4O8998woSRvEV2YQ37vFIv3qn13a7zJ0NnYF2e75HOpBQQ3cFBZ3J22lyJnXHRNeHR2U1xTU6HS1pE3lgUk8leO15ikdxHto2ZSrLywIVRwYXVJd7Fpa)vr86QP(ARTHBji2w6JdX6bHydpuxD43F8on9LAXqSEwhIToedHyuJy1DlIW(p4iSEreMvFI2Dx7aD0CnHNdH1dKShOOlumu8hRGfIXk8MIXuVTbJTCB37DTE7(NZaNrb0QVTb0qvhUs4)Lsge(zJBAK)QAH30d8)vrLzf2a0h8Ms8Q8GBa(z14lClXzeiDoaVvzfkfEtbEARTPz4q)5XKGEsdrId78poZR3gGrJ8FGhKKzV1EpEMBeYkuwwHTSmD(eSlTRl2nlpxps)rjDW6oinSC4eDTGf653kShr2ybbT2r(veV5pPK39XUFX9tvQgLsjL(BisIQxngRrHLttUJM)rC2Q5ZqYAluzc9clNlx1PtrmqY3j4xa6407g1N(qYJ4yvkT6lOuPjOzL)A5fDP3dl8tyxJllT0y2e6pImKFCz1Av2ScXmZFLJF4hMnPMTe1C665vYNh)KxNRA)RJQ2hn1r7CGwBozTn27suT346Q2V)q1MPhTcQ0ROcxwHTU2O5MvyBZ1rzfkFnurnRWDbbZkSDQ2ywHDW0dZkuX2l6rhoRWDlLvyNQzfUNSc3BwH7dL8Is7c(jzf2nkC)LvBwH9GQfzf27kRlKNi1PqDHKjAHeEWW91xl9VeDbH3pQlC4BV1fGQoW7gq43XbJFOTTgbgl7P4GXFdem2UJHz1eRMJCs3fdgREDS46yXLflEh3xFRv2f7Ldf)nrOy0A9h3nU(iKps6fdf)0RdfxhkUcqr71kRINLdfJHqXg7wR3G90BGo77Olgk(FTouCDO4kafxRylw2lWHIsium4XpD390FpDi2x0fdfFJswkw82)aVDZ)H(m3pc)z)5qSS3eX9)(G4Lf3v2ofXfczhYNy7b7QnwOZYk8ql31d4VPQQVk6JAOpQvS6QQRUgzpBsSMdvtnnDlfwT8gZKreuVnCCh1rQpIp7bwoe0xOWFX8USU)3nUlR7zvoizfk89W7UkRWdYXLRm(8aIv3yTnux86QUQQR)wleVB81lBWn(OL5eV6dw3bBSP)F</textarea>
+            </div>
+            
+
+            <div class="subpack-card ">
+              <div class="subpack-top">
+                <div>
+                  <div class="subpack-title">Только Исцеление (Рестор)</div>
+                  <div class="subpack-desc">Быстрина, Природная стремительность, Прилив маны, Приливные волны, Водный/Земляной щит и 4 диспела.</div>
+                  <div class="subpack-meta">15 аур • 4,498 симв. • 04_shaman_restoration.txt</div>
+                </div>
+                <div class="subpack-btns">
+                  <button class="wago-pill small" onclick="copyPack('04_shaman_restoration', this)">
+                    <span class="pill-icon" aria-hidden="true">
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+                    </span>
+                    <span class="pill-label">COPY IMPORT STRING</span>
+                  </button>
+                  <button class="btn-ghost" onclick="toggleBox('04_shaman_restoration')">Строка</button>
+                  <a class="btn-ghost" href="packs/04_shaman_restoration.txt" download="04_shaman_restoration.txt">.txt</a>
+                </div>
+              </div>
+              <textarea id="ta-04_shaman_restoration" class="wa-box" readonly rows="3">!WA:2!TNvF0rr1vC2mKejABjbikivxrGcOLMSjKequ6Ujzjbs2e2DdyO0UZSZ82DMWKzgMz2qsuBLOIOqLAKAvRTAJwR2wfmcf8dW20pTT)XnXw1wTNtfT(hQNEoLZP)t)REFV3SB(GaINOwRM9C2DE3799UVV(D)AwFBUKolrPeL94FrAkwlbEu4qWZHFpU)gARo)N8gpGF4EgExdVB4iWZIFpoCm4ibYOPmyGW6jtw9MuvjHgWMKwZ0iEpwKOPTnZyz3DlPs5qC9z3dVH(SI6ilPteIkPBPkjmOKHSQPDRMAgUjRT(iXRpA)oe9umgW5FkU4W2sDsOAnzSAJwF9rgmfLrmxBjxjbRsKnnCTn11jk1QQPRytmwGvzJzdm5lE)ldEq4ii3(Gtm8nU8KjnTvi2QdYFwRPUP9g85ZNWaCg1RKMyvCSDKrYM4pCgDD)BrvZLCsU0qsYBxX20YA2H016TxjBf)Xnn1D1S8gEmTEj5peVn)OywEZuJgiHWij90aFIfeeAyD)9zW(0p7OSrCxAT0gnCj2PKKjBJs7STyweD9erKCZytses30uPPmoUNsJ2ndj9ntSDWlKJoGRPCx82N31SRb1mszA3PKlsw6jDun3zen9gDclP7qe7xYqJlQQqDkPzeoKlEWhYW0GmIsgBMKeuw2oeCjO40hrYHD5alziAt8AHyK2vTWOoUs2UHHfdlbwk8fGLHpxEHjtPzO5Oor22sYun7uviuSBbWkkaUIcgrkJlE93IfturjX5lLw6cgGoVACEd4KjzugQZPiC)lPS7(Z4qsyqWTRkRPSUKJJyu2JLM0rZiToIJAiyZbJeTZm4vuPq1IjDrqPHBPqnfeYXIiZBG3z0gwZMQh8iJQ0euXIdnwQLcvzvcxJjIwFS4Teny8gBjcutPW1i2NRTw604P1cwA)zm8ikW2RXU7ZHEd2OItrWIJkHNVbcLbpasAPl1dXokohOHrdejDx1buijZKkf9O2UH6BQ1WT10jXDpRlXqbADpyIAdglEIyXdgnEorTAtqrrJ1A9n1uud0UXPOsKFWzVNldTZHIH8gS7o3Ahg1fiYwm7eMjKpuGpOqFW5jaZsakcoF4cWVFg4ZcFoby2)hRlFSwn(H7doWA8d35W7LYA4BenSooCiR6MSo9auX43tahM2PH3VFVXCe0o9yyFrJZH3hk6em(7ZAvtMwgajOD958dppB(Ew87GWH8Zn2hEVwbMSH9i4qEEQUrdFCYMGVaRRAYgZ9Jk8zzluCcob2840PzcdE49J(AMKb3)zBevo(r8aStLNj7zK3wc3l0fR3uJBSgoRJ69ZjBzNjnDWH31ODdpsP3R0LZeVlEmQA92LhMTsFA)dFBuM(xgRxhcEg4yl3QQjFySN(HJYwGO6rFX0tkCUoc8KWrw(epGoa9meV)W9bDsXPBqS9HZ5kF49JehYATNTrDp40H3adFR5gfovNGDPCukdRqNTrpgy3jqvCmCZ6Dzsz0x2vqttfDmU1ZrGNgkrfMdlgemxyEqPWfcxu(W8NfSab4IhxicyHxKWRvlCjhfUu0)o4Vu4YeHfvfC5t0nlSItJZvCACUYQGVONhyyLfbFPcGYkckViiWUHkuHkfHvHE8GQP(3Qwewn1fjSg2Vxf731kcxnThxd3diSUfSu4lxaeC3qi0lhuluhupegwp0a0iSbyJqtqZqKIsAHHwXO((2ZkOUMAfDnfouKTgxBdgMLBdjqNvZmKg67p6o1uCvBpPkrlTQB7qb7RqOWRpVX7SkF09vOEnn7SH1D4EF91)eZ96ajXbOdpMzgBzYcNXP2oHyfK6a3nknSMi6G1HgjvYLOARzqdysu7tgJJRyUtdXrY2k2o1SiIdLLKMzGQ1CZsgN0TBDAosjX8reTkbdDuRNKMnvWjIGXIYgJhZ)rPdmGnrPznJ8gLqQ78ybDc6XGjxDISK6w9Kw2MPTjoo8n1kw4mY7dpuq5BOuyXJGXvO5QqtkXqzplawSnYXf30dr)jrxAoA4wxSFgf9NfTelorkmpnRzh2wRx)BkJKcn7n)XJpsoz0CKwYOKSaDT0w8MAms9dW4o65gNMNdP1C4ezCnPjUiVfk6iuqK8uCDP1nrHXCxCLVtmVRTylz13w8AWx50ZvTu9aN)jzK5sdnuW2I3Ya2MU4Dh9YnuKwIu)q8mttyXtuDeo516LURhz7EKwZMRrvjegmAMLwLmg2EdD8m9uWcNH18ZDCMGN7wclVgrD16KOyDjtshOs8O8zDzNPoyztK1OPgkyT8ZuFu6bZCqtoHRkc2ur4CHwl(m1xDsAj5EsKcZg1w1Y)zQBDAQKGAQj2fS4(PGkw2WE5tNdg5LKCccAKbZllfnZS8hXJWKFi7LCThOilfhY0W6ES7L(5(gtdpVccVfhbNw3CNHO)O2h9xk4BKKzCDnnAbDeGzJneA8TEDV7pX(tNT5gq3WVtfSpnSoG7pwGjUjndItXJWuNQM82rkN8hGjHLHCXS2H41DWgrmwTrdsBMfkXiYcKgIsuNxw4cmnh2MSJmed5EYn5qzRzPrLvjYBVkiOqFDjzRrDgnGPrwhrr7sspdrWwwvYinbZmTp0ncAS52dKgoO4sHFkoYRCgWJhiyK6sYuLZkOkdEC4jGd6J30AEAgo08oL1q32rjomxqoWbfGdHE8FsWaoiEY)sPyFYfRsqyu9JHXFQtxXdYYjUnMl0CAJMO)kRCL0TmUeHa395uSiwfas6ADrep9Wsr4HL2ZCXuVztje2A(zpJ83QNNv)lJvK1YPrT6JQoA(5I0yx9ZguemL6lQGR6fgHklhhrR5qPjDJ11mkx1rstmi2AYXWIUAXyaATxb13Pupowft7(4KkoiLv24qrXQDL3EiQxo2MIrk2VnHwKgwutjvyvsoIe0Btjxt7fT2RMTUYjrfd0sddtd5IHEhurZPJmgyTxDrciz0JvXsS2X5LNGrSq4i2hA5i0koPPzWdpVjm8CpnMwPRq9OvBYU5HNbjiz7GmnK8mN8qYGYyJhdyyyiLiGllvvqte6qe2UkOlcDkcgmp9GzEGvEWoubBvW5JGaCGlnOgKb6se2jg7c6g6b6DjW1bxpCd8L0xxa(gWnc7AxqFWnb3mU)Ufy3WTc7bUnS9T7d2RpyF8e3(McWDG7X9dFl4o9b9la3vHWbuHVn1RhC3W3reZlDEW9MpCF(GVRaC)VxUQGVh89vHhatZ8hicdmP(EGhQy4HZh(HfdpIk8JeGh1h8y(GFSa8tgNlcMrONHxwl2XB9p5wNyEUtzlCm72C64N9(WCgo6z3mgtRpmM3mn)YNHzIcp75TU1cpNiCCvm36Nh(5IWVqfgc(LWVse(1Lub8Bqle43obRc43bVa87fG)WfL3C2hhUhfH7vVr1QumjMBmK1Pb399)JW918XB4ou2k(qfL(HkQ7AMkOUsoch1fdrD1K8ABpDZDwfj4QNiQR8PbDtd6gf0DZHMsE66GJ5IJyo5kBl1wJeVnhNtlW(DonMBAm3yC0DP1nLaDBNd6AdbDvyi7OhxjGw4QNiO7FnnOBAq3OGUdp3PeMZLJ52mI5QS61xvudRYczhyumxZGCZqb)X8Gc7C8yUcpRyoXp2uaZzgo8Izlw4Dx2)EO9VTLlimz4Zl9dA854Meh(Km)ZXjXQ4gJeP(Ojc1s84T0C0gxFdXHBhNL9k8EoT03B9ubfEhEOW5alEahISnXnygBPHO)nDXPLFJ1tN0qIwVmdEIytR5sfgLiPqF5fXiUUyFCkLkAiUg412pKd7rqwX2J0PKRSkXHlcEfRI5DTnhc7vp0yDoQwZlhVOsgBplFXtHv3xp9LmW5OiAnB2kym9znjRSIaLvz58hbOpcurfSDb7ftOr)ZhzglwxOMtyBZoBL9Np2In)zRexr2RR3ZuAe(woSMUlX2P0KT2uW2RpQ4j5lWWs6603pmcrZzYj8AH5MCBbn524MtTJmTgu3mv8jAY57tfwCEvXloLRI)Jet3paTHGxe(tWFoRPc8smZc4LHxb(l43)Qk8QIWRjc)TfeT8QkVMAGx3dwcNCC4p4nkfEtr4FmwewU60VweHr6WSHYC30Q6WzRteH1(0iSPryCewGkR69hc7T5iS2re2wQlEZsX6TTkcvXetv9Dl60Zv9tl5nC5FuK3WN)CDsg5)bPjCUcaXyYLvZQkVm(dm0CzRE1vw(7l84mFvoECRiEmqZrKcilNSMA7yYWJ3F(Fsdp(pp2MENB5sowdR7nE5IUARh6LByDpSxzntJlpnCzjN74Yney1vxjhu69y1CSz1JbBQooS5e8sEVCu5xbrLnuzRTeQ92lpst9okQmiihekOoevU28)Ktf9x80v0pLQO)n9pLQO)M4GUTHGU2J7UQKzkRJo6TPjc6U5lyAq30GUrbDkp1uc0DxCq3xfbDT4iVPn5S(4M2MtMNUNRWPbDtd6Y(cZFRPeQB3Cu3xdrDRFhB2UnJEsgOMatMRUPrDtJ6gf192tjux7L01mVHsCsw(kRCLvxZ)f</textarea>
+            </div>
+            
+      </section>
+
+      <!-- TAB 3: SPELL TABLE -->
+      <section id="tab-spells" class="tab-pane">
+        <div class="hud-toolbar">
+          <button id="tbtn-enhancement" class="spec-btn active" onclick="setSpec('enhancement')">Совершенствование</button>
+          <button id="tbtn-elemental" class="spec-btn" onclick="setSpec('elemental')">Стихии</button>
+          <button id="tbtn-restoration" class="spec-btn" onclick="setSpec('restoration')">Исцеление</button>
+        </div>
+        <table>
+          <thead><tr><th>Элемент</th><th>Слой</th><th>Тип</th><th>Spell ID</th><th>Описание</th></tr></thead>
+          <tbody id="spec-table"></tbody>
+        </table>
+      </section>
+
+      <!-- TAB 4: INSTALL GUIDE -->
+      <section id="tab-install" class="tab-pane">
+        <h3 style="margin-top:0;">Установка в WoW Forever (ruRU)</h3>
+        <ol style="padding-left:20px;line-height:1.7;">
+          <li>Установите аддон <strong>ForeverAuras</strong> (версия <code>1.4.71+</code>, актуальная <code>1.4.78</code>).</li>
+          <li>Включите <strong>Blizzard Cooldown Manager</strong> в настройках игры (<code>/cdm</code> → Улучшение игрового процесса → Cooldown Manager). Это требование Secret API WoW Forever для отображения баффов, проков и ДоТов в бою.</li>
+          <li>Нажмите красную кнопку <strong>COPY IMPORT STRING</strong> вверху этой страницы.</li>
+          <li>В игре введите <code>/fa</code> → нажмите <strong>Импорт</strong> → вставьте строку (<code>Ctrl+V</code>) → подтвердите импорт.</li>
+          <li>Если захотите подвинуть весь HUD вверх/вниз — в <code>/fa</code> выберите корневую группу <em>«Шаман HUD — Все спеки (WoW Forever)»</em> и измените координату <strong>Y</strong>.</li>
+        </ol>
+        <p style="color:var(--muted);font-size:13px;">
+          При повторном импорте обновлённой версии с этого сайта ForeverAuras распознает стабильные <code>uid</code> и обновит ауры на месте без дублей.
+        </p>
+      </section>
+    </main>
+  </div>
+</div>
+
+<div id="toast" class="toast">Скопировано! Вставьте в игре: /fa → Импорт → Ctrl+V</div>
+
+<script>
+const ITEMS = [{"key": "mana_bar", "label": "Полоса маны", "short": "Мана 78%", "spec": "common", "kind": "bar", "x": 0, "y": -3, "width": 284, "height": 20, "color": "#0ea5e9", "spell_id": null, "note": "Текущая мана + % (работает в бою)", "overlay_allowed": false}, {"key": "fsr_bar", "label": "5-секундное правило (FSR)", "short": "FSR 5с", "spec": "common", "kind": "fsr", "x": 0, "y": 5, "width": 284, "height": 4, "color": "#facc15", "spell_id": null, "note": "Таймер 5с до тика регенерации маны от духа", "overlay_allowed": true}, {"key": "util_grounding_totem", "label": "Тотем заземления", "short": "Заз", "spec": "common", "kind": "cd", "x": -126, "y": -83, "width": 32, "height": 32, "color": "#67e8f9", "spell_id": 8177, "note": "КД (Grounding Totem, ID 8177)", "overlay_allowed": false}, {"key": "util_tremor_totem", "label": "Тотем трепета", "short": "Треп", "spec": "common", "kind": "cd", "x": -90, "y": -83, "width": 32, "height": 32, "color": "#d97706", "spell_id": 8143, "note": "КД (Tremor Totem, ID 8143)", "overlay_allowed": false}, {"key": "util_earthbind_totem", "label": "Тотем оков земли", "short": "Оковы", "spec": "common", "kind": "cd", "x": -54, "y": -83, "width": 32, "height": 32, "color": "#b45309", "spell_id": 2484, "note": "КД (Earthbind Totem, ID 2484)", "overlay_allowed": false}, {"key": "util_purge", "label": "Развеивание магии", "short": "Пурж", "spec": "common", "kind": "cd", "x": -18, "y": -83, "width": 32, "height": 32, "color": "#a78bfa", "spell_id": 370, "note": "КД (Purge, ID 370)", "overlay_allowed": false}, {"key": "util_ghost_wolf", "label": "Призрачный волк", "short": "Волк", "spec": "common", "kind": "cd", "x": 18, "y": -83, "width": 32, "height": 32, "color": "#94a3b8", "spell_id": 2645, "note": "КД (Ghost Wolf, ID 2645)", "overlay_allowed": false}, {"key": "util_totemic_projection", "label": "Проекция тотемов", "short": "Проек", "spec": "common", "kind": "cd", "x": 54, "y": -83, "width": 32, "height": 32, "color": "#34d399", "spell_id": 437009, "note": "КД (Totemic Projection, ID 437009)", "overlay_allowed": false}, {"key": "util_totemic_recall", "label": "Возвращение тотемов", "short": "Возвр", "spec": "common", "kind": "cd", "x": 90, "y": -83, "width": 32, "height": 32, "color": "#2dd4bf", "spell_id": 36936, "note": "КД (Totemic Recall, ID 36936)", "overlay_allowed": false}, {"key": "util_reincarnation", "label": "Перерождение", "short": "Анкх", "spec": "common", "kind": "cd", "x": 126, "y": -83, "width": 32, "height": 32, "color": "#fbbf24", "spell_id": 20608, "note": "КД (Reincarnation, ID 20608)", "overlay_allowed": false}, {"key": "totem_1", "label": "Тотем: Огонь", "short": "Ого", "spec": "common", "kind": "totem", "x": -60, "y": -123, "width": 32, "height": 32, "color": "#f97316", "spell_id": null, "note": "Слот тотема #1 (Огонь)", "overlay_allowed": false}, {"key": "totem_2", "label": "Тотем: Земля", "short": "Зем", "spec": "common", "kind": "totem", "x": -20, "y": -123, "width": 32, "height": 32, "color": "#d97706", "spell_id": null, "note": "Слот тотема #2 (Земля)", "overlay_allowed": false}, {"key": "totem_3", "label": "Тотем: Вода", "short": "Вод", "spec": "common", "kind": "totem", "x": 20, "y": -123, "width": 32, "height": 32, "color": "#38bdf8", "spell_id": null, "note": "Слот тотема #3 (Вода)", "overlay_allowed": false}, {"key": "totem_4", "label": "Тотем: Воздух", "short": "Воз", "spec": "common", "kind": "totem", "x": 60, "y": -123, "width": 32, "height": 32, "color": "#93c5fd", "spell_id": null, "note": "Слот тотема #4 (Воздух)", "overlay_allowed": false}, {"key": "missing_shield", "label": "Нет Щита (Молний / Водный / Земляной)", "short": "Щит!", "spec": "common", "kind": "alert", "x": 174, "y": -39, "width": 44, "height": 44, "color": "#ef4444", "spell_id": 324, "note": "Горит, если на вас нет ни одного щита", "overlay_allowed": false}, {"key": "missing_weapon", "label": "Нет Чарки оружия (< 5 мин)", "short": "Чарка!", "spec": "common", "kind": "alert", "x": 174, "y": 13, "width": 44, "height": 44, "color": "#f97316", "spell_id": 8232, "note": "Напоминает о баффе оружия (MH) при отсутствии или < 5 мин", "overlay_allowed": false}, {"key": "ele_cd_lava_burst", "label": "Выброс лавы", "short": "Лава", "spec": "elemental", "kind": "cd", "x": -120, "y": -39, "width": 44, "height": 44, "color": "#f97316", "spell_id": 408490, "note": "Основной КД Элема (Lava Burst, ID 408490)", "overlay_allowed": false}, {"key": "ele_cd_fire_nova", "label": "Кольцо огня", "short": "Кольц", "spec": "elemental", "kind": "cd", "x": -72, "y": -39, "width": 44, "height": 44, "color": "#ef4444", "spell_id": 408341, "note": "Основной КД Элема (Fire Nova, ID 408341)", "overlay_allowed": false}, {"key": "ele_cd_chain_lightning", "label": "Цепная молния", "short": "ЦМ", "spec": "elemental", "kind": "cd", "x": -24, "y": -39, "width": 44, "height": 44, "color": "#3b82f6", "spell_id": 421, "note": "Основной КД Элема (Chain Lightning, ID 421)", "overlay_allowed": false}, {"key": "ele_cd_flame_shock", "label": "Огненный шок", "short": "ОШ", "spec": "elemental", "kind": "cd", "x": 24, "y": -39, "width": 44, "height": 44, "color": "#f97316", "spell_id": 8050, "note": "Основной КД Элема (Flame Shock, ID 8050)", "overlay_allowed": false}, {"key": "ele_cd_earth_shock", "label": "Земной шок", "short": "ЗШ", "spec": "elemental", "kind": "cd", "x": 72, "y": -39, "width": 44, "height": 44, "color": "#eab308", "spell_id": 8042, "note": "Основной КД Элема (Earth Shock, ID 8042)", "overlay_allowed": false}, {"key": "ele_cd_elemental_mastery", "label": "Покорение стихий", "short": "Покор", "spec": "elemental", "kind": "cd", "x": 120, "y": -39, "width": 44, "height": 44, "color": "#fbbf24", "spell_id": 16166, "note": "Основной КД Элема (Elemental Mastery, ID 16166)", "overlay_allowed": false}, {"key": "ele_proc_clearcasting", "label": "Прок: Ясность мысли", "short": "Ясн", "spec": "elemental", "kind": "proc", "x": -44, "y": 54, "width": 38, "height": 38, "color": "#c084fc", "spell_id": 16246, "note": "Modern Aura (Clearcasting, IDs (16246,))", "overlay_allowed": false}, {"key": "ele_proc_elemental_mastery", "label": "Прок: Покорение стихий", "short": "Покор", "spec": "elemental", "kind": "proc", "x": 0, "y": 54, "width": 38, "height": 38, "color": "#fbbf24", "spell_id": 16166, "note": "Modern Aura (Elemental Mastery, IDs (16166,))", "overlay_allowed": false}, {"key": "ele_proc_elemental_devastation", "label": "Прок: Опустошение стихий", "short": "Опуст", "spec": "elemental", "kind": "proc", "x": 44, "y": 54, "width": 38, "height": 38, "color": "#fb7185", "spell_id": 30165, "note": "Modern Aura (Elemental Devastation, IDs (30160, 30165))", "overlay_allowed": false}, {"key": "ele_target_fs", "label": "Огненный шок на цели (ДоТ)", "short": "ОШ ДоТ", "spec": "elemental", "kind": "dot", "x": -174, "y": -39, "width": 44, "height": 44, "color": "#f97316", "spell_id": 8050, "note": "Ваш ДоТ Огненного шока на цели (для крита Выброса лавы)", "overlay_allowed": false}, {"key": "ele_extra_frost_shock", "label": "Ледяной шок", "short": "ЛШ", "spec": "elemental", "kind": "cd", "x": 164, "y": -83, "width": 32, "height": 32, "color": "#38bdf8", "spell_id": 8056, "note": "Доп. слот Элема (Frost Shock, ID 8056)", "overlay_allowed": false}, {"key": "ele_extra_magma_totem", "label": "Тотем магмы", "short": "Магма", "spec": "elemental", "kind": "cd", "x": 200, "y": -83, "width": 32, "height": 32, "color": "#dc2626", "spell_id": 8190, "note": "Доп. слот Элема (Magma Totem, ID 8190)", "overlay_allowed": false}, {"key": "ele_extra_searing_totem", "label": "Опаляющий тотем", "short": "Опал", "spec": "elemental", "kind": "cd", "x": 164, "y": -123, "width": 32, "height": 32, "color": "#fb923c", "spell_id": 3599, "note": "Доп. слот Элема (Searing Totem, ID 3599)", "overlay_allowed": false}, {"key": "enh_mw_pip_1", "label": "Оружие Водоворота (1/5)", "short": "1", "spec": "enhancement", "kind": "pip", "x": -114, "y": 26, "width": 53, "height": 10, "color": "#06b6d4", "spell_id": 408505, "note": "Заряд Водоворота >= 1 (ID 408505)", "overlay_allowed": false}, {"key": "enh_mw_pip_2", "label": "Оружие Водоворота (2/5)", "short": "2", "spec": "enhancement", "kind": "pip", "x": -57, "y": 26, "width": 53, "height": 10, "color": "#06b6d4", "spell_id": 408505, "note": "Заряд Водоворота >= 2 (ID 408505)", "overlay_allowed": false}, {"key": "enh_mw_pip_3", "label": "Оружие Водоворота (3/5)", "short": "3", "spec": "enhancement", "kind": "pip", "x": 0, "y": 26, "width": 53, "height": 10, "color": "#06b6d4", "spell_id": 408505, "note": "Заряд Водоворота >= 3 (ID 408505)", "overlay_allowed": false}, {"key": "enh_mw_pip_4", "label": "Оружие Водоворота (4/5)", "short": "4", "spec": "enhancement", "kind": "pip", "x": 57, "y": 26, "width": 53, "height": 10, "color": "#06b6d4", "spell_id": 408505, "note": "Заряд Водоворота >= 4 (ID 408505)", "overlay_allowed": false}, {"key": "enh_mw_pip_5", "label": "Оружие Водоворота (5/5)", "short": "5", "spec": "enhancement", "kind": "pip", "x": 114, "y": 26, "width": 53, "height": 10, "color": "#22d3ee", "spell_id": 408505, "note": "Заряд Водоворота >= 5 (ID 408505)", "overlay_allowed": false}, {"key": "enh_mw_5_icon", "label": "Оружие Водоворота — 5 стаков! (звук + свечение)", "short": "ВОД 5!", "spec": "enhancement", "kind": "proc", "x": 0, "y": 104, "width": 54, "height": 54, "color": "#06b6d4", "spell_id": 408505, "note": "Крупный сигнал + звук Empowered.ogg на 5 стаках (как LF5o4UYi3)", "overlay_allowed": false}, {"key": "enh_swing_mh", "label": "Таймер взмаха (MH)", "short": "Взмах 2.6с", "spec": "enhancement", "kind": "swing", "x": 0, "y": 13, "width": 284, "height": 8, "color": "#f59e0b", "spell_id": null, "note": "Нативный Swing Timer (краснеет вне мили-радиуса)", "overlay_allowed": false}, {"key": "enh_proc_flurry", "label": "Прок: Шквал", "short": "Шквал", "spec": "enhancement", "kind": "proc", "x": -44, "y": 54, "width": 38, "height": 38, "color": "#f59e0b", "spell_id": 16257, "note": "Modern Aura (Flurry)", "overlay_allowed": false}, {"key": "enh_proc_rage_of_the_farseer", "label": "Прок: Ярость предсказателя", "short": "Ярость", "spec": "enhancement", "kind": "proc", "x": 0, "y": 54, "width": 38, "height": 38, "color": "#f43f5e", "spell_id": 425336, "note": "Modern Aura (Rage of the Farseer)", "overlay_allowed": false}, {"key": "enh_proc_clearcasting", "label": "Прок: Ясность мысли", "short": "Ясн", "spec": "enhancement", "kind": "proc", "x": 44, "y": 54, "width": 38, "height": 38, "color": "#c084fc", "spell_id": 16246, "note": "Modern Aura (Clearcasting)", "overlay_allowed": false}, {"key": "enh_cd_stormstrike", "label": "Удар бури", "short": "УБ", "spec": "enhancement", "kind": "cd", "x": -120, "y": -39, "width": 44, "height": 44, "color": "#38bdf8", "spell_id": 17364, "note": "Основной КД Энха (Stormstrike, ID 17364)", "overlay_allowed": false}, {"key": "enh_cd_rage_of_the_farseer", "label": "Ярость предсказателя", "short": "Ярость", "spec": "enhancement", "kind": "cd", "x": -72, "y": -39, "width": 44, "height": 44, "color": "#f43f5e", "spell_id": 425336, "note": "Основной КД Энха (Rage of the Farseer, ID 425336)", "overlay_allowed": false}, {"key": "enh_cd_fire_nova", "label": "Кольцо огня", "short": "Кольц", "spec": "enhancement", "kind": "cd", "x": -24, "y": -39, "width": 44, "height": 44, "color": "#ef4444", "spell_id": 408341, "note": "Основной КД Энха (Fire Nova, ID 408341)", "overlay_allowed": false}, {"key": "enh_cd_earth_shock", "label": "Земной шок", "short": "ЗШ", "spec": "enhancement", "kind": "cd", "x": 24, "y": -39, "width": 44, "height": 44, "color": "#eab308", "spell_id": 8042, "note": "Основной КД Энха (Earth Shock, ID 8042)", "overlay_allowed": false}, {"key": "enh_cd_flame_shock", "label": "Огненный шок", "short": "ОШ", "spec": "enhancement", "kind": "cd", "x": 72, "y": -39, "width": 44, "height": 44, "color": "#f97316", "spell_id": 8050, "note": "Основной КД Энха (Flame Shock, ID 8050)", "overlay_allowed": false}, {"key": "enh_cd_frost_shock", "label": "Ледяной шок", "short": "ЛШ", "spec": "enhancement", "kind": "cd", "x": 120, "y": -39, "width": 44, "height": 44, "color": "#38bdf8", "spell_id": 8056, "note": "Основной КД Энха (Frost Shock, ID 8056)", "overlay_allowed": false}, {"key": "enh_target_fs", "label": "Огненный шок на цели", "short": "ОШ ДоТ", "spec": "enhancement", "kind": "dot", "x": -174, "y": -39, "width": 44, "height": 44, "color": "#f97316", "spell_id": 8050, "note": "Ваш ДоТ Огненного шока на цели", "overlay_allowed": false}, {"key": "enh_target_ss", "label": "Дебафф Удара бури на цели", "short": "УБ деб", "spec": "enhancement", "kind": "dot", "x": -174, "y": -89, "width": 44, "height": 44, "color": "#38bdf8", "spell_id": 17364, "note": "Увеличенный урон силами природы на цели", "overlay_allowed": false}, {"key": "resto_cd_riptide", "label": "Быстрина", "short": "Быстр", "spec": "restoration", "kind": "cd", "x": -120, "y": -39, "width": 44, "height": 44, "color": "#22d3ee", "spell_id": 408521, "note": "Основной слот Рестора (Riptide, ID 408521)", "overlay_allowed": false}, {"key": "resto_cd_natures_swiftness", "label": "Природная стремительность", "short": "ПС", "spec": "restoration", "kind": "cd", "x": -72, "y": -39, "width": 44, "height": 44, "color": "#4ade80", "spell_id": 16188, "note": "Основной слот Рестора (Nature's Swiftness, ID 16188)", "overlay_allowed": false}, {"key": "resto_cd_mana_tide_totem", "label": "Тотем прилива маны", "short": "ПрилМ", "spec": "restoration", "kind": "cd", "x": -24, "y": -39, "width": 44, "height": 44, "color": "#60a5fa", "spell_id": 16190, "note": "Основной слот Рестора (Mana Tide Totem, ID 16190)", "overlay_allowed": false}, {"key": "resto_cd_chain_heal", "label": "Цепное исцеление", "short": "ЦХ", "spec": "restoration", "kind": "cd", "x": 24, "y": -39, "width": 44, "height": 44, "color": "#34d399", "spell_id": 1064, "note": "Основной слот Рестора (Chain Heal, ID 1064)", "overlay_allowed": false}, {"key": "resto_cd_lesser_healing_wave", "label": "Малая волна исцеления", "short": "МВИ", "spec": "restoration", "kind": "cd", "x": 72, "y": -39, "width": 44, "height": 44, "color": "#86efac", "spell_id": 8004, "note": "Основной слот Рестора (Lesser Healing Wave, ID 8004)", "overlay_allowed": false}, {"key": "resto_cd_healing_wave", "label": "Волна исцеления", "short": "ВИ", "spec": "restoration", "kind": "cd", "x": 120, "y": -39, "width": 44, "height": 44, "color": "#22c55e", "spell_id": 331, "note": "Основной слот Рестора (Healing Wave, ID 331)", "overlay_allowed": false}, {"key": "resto_proc_tidal_waves", "label": "Прок: Приливные волны", "short": "Волны", "spec": "restoration", "kind": "proc", "x": -44, "y": 54, "width": 38, "height": 38, "color": "#38bdf8", "spell_id": 432041, "note": "Modern Aura (Tidal Waves)", "overlay_allowed": false}, {"key": "resto_proc_natures_swiftness", "label": "Прок: Природная стремительность", "short": "ПС", "spec": "restoration", "kind": "proc", "x": 0, "y": 54, "width": 38, "height": 38, "color": "#4ade80", "spell_id": 16188, "note": "Modern Aura (Nature's Swiftness)", "overlay_allowed": false}, {"key": "resto_proc_clearcasting", "label": "Прок: Ясность мысли", "short": "Ясн", "spec": "restoration", "kind": "proc", "x": 44, "y": 54, "width": 38, "height": 38, "color": "#c084fc", "spell_id": 16246, "note": "Modern Aura (Clearcasting)", "overlay_allowed": false}, {"key": "resto_water_shield", "label": "Водный щит (заряды и таймер)", "short": "ВЩ 3", "spec": "restoration", "kind": "proc", "x": -174, "y": -39, "width": 44, "height": 44, "color": "#38bdf8", "spell_id": 408510, "note": "Показывает оставшиеся заряды Водного щита", "overlay_allowed": false}, {"key": "resto_earth_shield", "label": "Щит земли (стаки)", "short": "ЩЗ", "spec": "restoration", "kind": "proc", "x": -174, "y": -89, "width": 44, "height": 44, "color": "#f59e0b", "spell_id": 974, "note": "Статус Щита земли", "overlay_allowed": false}, {"key": "resto_dispel_cure_poison", "label": "Выведение яда", "short": "Яд", "spec": "restoration", "kind": "cd", "x": 164, "y": -83, "width": 32, "height": 32, "color": "#4ade80", "spell_id": 526, "note": "Диспел Рестора (Cure Poison, ID 526)", "overlay_allowed": false}, {"key": "resto_dispel_cure_disease", "label": "Излечение болезни", "short": "Бол", "spec": "restoration", "kind": "cd", "x": 200, "y": -83, "width": 32, "height": 32, "color": "#a3e635", "spell_id": 2870, "note": "Диспел Рестора (Cure Disease, ID 2870)", "overlay_allowed": false}, {"key": "resto_dispel_poison_cleansing_totem", "label": "Тотем очищения от яда", "short": "Т.Яд", "spec": "restoration", "kind": "cd", "x": 164, "y": -123, "width": 32, "height": 32, "color": "#10b981", "spell_id": 8166, "note": "Диспел Рестора (Poison Cleansing Totem, ID 8166)", "overlay_allowed": false}, {"key": "resto_dispel_disease_cleansing_totem", "label": "Тотем очищения от болезней", "short": "Т.Бол", "spec": "restoration", "kind": "cd", "x": 200, "y": -123, "width": 32, "height": 32, "color": "#84cc16", "spell_id": 8170, "note": "Диспел Рестора (Disease Cleansing Totem, ID 8170)", "overlay_allowed": false}];
+let currentSpec = 'enhancement';
+let mwStacks = 5;
+let toastTimer = null;
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+}
+
+function toggleHelp() {
+  document.getElementById('help-drawer').classList.toggle('open');
+}
+
+function openTab(tabId, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById(tabId).classList.add('active');
+  if (btn) btn.classList.add('active');
+}
+
+function openHudSpec(spec) {
+  setSpec(spec);
+  const firstNav = document.querySelector('.nav-btn');
+  openTab('tab-desc', firstNav);
+}
+
+function setSpec(spec) {
+  currentSpec = spec;
+  ['enhancement', 'elemental', 'restoration'].forEach(s => {
+    const active = (s === spec);
+    const b1 = document.getElementById('sbtn-' + s);
+    const b2 = document.getElementById('tbtn-' + s);
+    const badge = document.getElementById('badge-' + s);
+    if (b1) b1.classList.toggle('active', active);
+    if (b2) b2.classList.toggle('active', active);
+    if (badge) badge.classList.toggle('active', active);
+  });
+  document.getElementById('mw-box').style.display = (spec === 'enhancement') ? 'flex' : 'none';
+  render();
+}
+
+function setMw(val) {
+  mwStacks = Number(val);
+  document.getElementById('mw-val').textContent = String(mwStacks);
+  render();
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function render() {
+  const stage = document.getElementById('stage');
+  const tbody = document.getElementById('spec-table');
+  stage.innerHTML = '';
+  tbody.innerHTML = '';
+
+  const visible = ITEMS.filter(it => it.spec === 'common' || it.spec === currentSpec);
+  const cx = 280;
+  const cy = 185;
+
+  for (const it of visible) {
+    const el = document.createElement('div');
+    el.className = 'hud-item kind-' + it.kind;
+    if (it.key === 'enh_mw_5_icon') {
+      el.classList.add('mw5');
+      if (mwStacks < 5) el.classList.add('off');
+    }
+    if (it.kind === 'pip') {
+      const idx = Number(it.short);
+      if (idx > mwStacks) el.classList.add('off');
+    }
+    el.style.left = (cx + it.x) + 'px';
+    el.style.top = (cy - it.y) + 'px';
+    el.style.width = it.width + 'px';
+    el.style.height = it.height + 'px';
+    el.style.background = it.kind === 'bar'
+      ? 'linear-gradient(90deg, ' + it.color + ' 78%, rgba(10,14,24,0.9) 78%)'
+      : (it.kind === 'swing'
+        ? 'linear-gradient(90deg, ' + it.color + ' 62%, rgba(10,14,24,0.9) 62%)'
+        : it.color + 'cc');
+
+    if (it.kind === 'bar') {
+      el.innerHTML = '<span>4.2k</span><span>78%</span>';
+    } else if (it.kind === 'fsr') {
+      el.textContent = '';
+    } else {
+      el.textContent = it.short;
+    }
+
+    el.addEventListener('mouseenter', () => {
+      const sid = it.spell_id ? (' • Spell ID: ' + it.spell_id) : '';
+      document.getElementById('tooltip').textContent = it.label + sid + ' — ' + it.note;
+    });
+    stage.appendChild(el);
+
+    const tr = document.createElement('tr');
+    const specRu = { common: 'Общее', elemental: 'Стихии', enhancement: 'Совершенств.', restoration: 'Исцеление' }[it.spec] || it.spec;
+    tr.innerHTML =
+      '<td><strong>' + escapeHtml(it.label) + '</strong></td>' +
+      '<td>' + specRu + '</td>' +
+      '<td>' + escapeHtml(it.kind) + '</td>' +
+      '<td>' + (it.spell_id ? it.spell_id : '—') + '</td>' +
+      '<td>' + escapeHtml(it.note) + '</td>';
+    tbody.appendChild(tr);
+  }
+}
+
+function toggleBox(packKey) {
+  document.getElementById('ta-' + packKey).classList.toggle('open');
+}
+
+async function writeClipboard(text, fallbackTa) {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) { /* fallback below */ }
+  }
+  const ta = fallbackTa || document.createElement('textarea');
+  let ephemeral = !fallbackTa;
+  let wasOpen = false;
+  if (ephemeral) {
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+  } else {
+    wasOpen = ta.classList.contains('open');
+    ta.classList.add('open');
+  }
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, text.length);
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  if (ephemeral) {
+    document.body.removeChild(ta);
+  } else if (!wasOpen && ok) {
+    ta.classList.remove('open');
+  }
+  return ok;
+}
+
+async function copyMainPack(btn) {
+  const ta = document.getElementById('ta-00_shaman_master_all_specs');
+  const ok = await writeClipboard(ta.value, null);
+  const wrap = document.getElementById('main-pill-wrap');
+  const label = btn.querySelector('.pill-label');
+  if (ok) {
+    wrap.classList.add('copied');
+    label.textContent = 'COPIED! ВСТАВЬТЕ В /fa';
+    showToast('Мастер-пак скопирован! В игре: /fa → Импорт → Ctrl+V');
+    setTimeout(() => {
+      wrap.classList.remove('copied');
+      label.textContent = 'COPY IMPORT STRING';
+    }, 2400);
+  } else {
+    openTab('tab-packs', document.querySelectorAll('.nav-btn')[1]);
+    ta.classList.add('open');
+    ta.focus();
+    ta.select();
+    showToast('Строка выделена ниже — нажмите Ctrl+C');
+  }
+}
+
+async function copyPack(packKey, btn) {
+  const ta = document.getElementById('ta-' + packKey);
+  const ok = await writeClipboard(ta.value, ta);
+  const label = btn.querySelector('.pill-label');
+  if (ok) {
+    btn.classList.add('copied');
+    label.textContent = 'COPIED!';
+    showToast('Строка скопирована! В игре: /fa → Импорт → Ctrl+V');
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      label.textContent = 'COPY IMPORT STRING';
+    }, 2000);
+  } else {
+    showToast('Строка выделена — нажмите Ctrl+C');
+  }
+}
+
+render();
+</script>
+</body>
+</html>
