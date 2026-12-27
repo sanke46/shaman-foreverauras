@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ..builders import make_ability_cd, make_group, make_secret_aura_icon
+from ..builders import (
+    make_ability_cd,
+    make_dynamic_row_group,
+    make_group,
+    make_secret_aura_icon,
+)
 from ..layout import (
     COLOR_BORDER_DOT,
     COLOR_BORDER_PROC,
@@ -58,23 +63,26 @@ def build_elemental_module(parent_id: str) -> ModuleOutput:
     children: list[dict[str, Any]] = []
     preview: list[PreviewItem] = []
 
-    # 1. Core 6 rotational cooldowns (44x44)
+    # 1. Core 6 rotational CDs in centered dynamicgroup (unlearned spells collapse cleanly)
+    core_group_id = "Элем: Основной ряд КД"
+    core_auras: list[dict[str, Any]] = []
     core_xs = centered_row_xs(len(ELEMENTAL_CORE), CORE_ICON_SIZE, CORE_ICON_GAP)
     for (key, ready_glow), x in zip(ELEMENTAL_CORE, core_xs):
         sp = SPELLS[key]
-        children.append(
+        core_auras.append(
             make_ability_cd(
                 aura_id=f"Элем КД: {sp.ru_name}",
                 uid_seed=f"shaman_ele_cd_{key}",
-                parent_id=group_id,
+                parent_id=core_group_id,
                 spell_id=sp.spell_id,
-                x=x,
-                y=Y_CORE_ROW,
+                x=0,
+                y=0,
                 size=CORE_ICON_SIZE,
                 spec_key=SPEC_ELEMENTAL,
                 ready_glow=ready_glow,
                 low_mana_tint=True,
                 fallback_icon=sp.fallback_icon,
+                require_known=True,
             )
         )
         preview.append(
@@ -90,9 +98,22 @@ def build_elemental_module(parent_id: str) -> ModuleOutput:
                 height=CORE_ICON_SIZE,
                 color=sp.color,
                 spell_id=sp.spell_id,
-                note=f"Основной КД Элема ({sp.en_name}, ID {sp.spell_id})",
+                note=f"Основной КД Элема ({sp.en_name}, ID {sp.spell_id}; авто-скрытие если не выучено)",
             )
         )
+    core_group = make_dynamic_row_group(
+        aura_id=core_group_id,
+        uid_seed="shaman_ele_core_dyn_row",
+        children_ids=[a["id"] for a in core_auras],
+        parent_id=group_id,
+        x=0,
+        y=Y_CORE_ROW,
+        space=CORE_ICON_GAP,
+        group_icon=SPELLS["lava_burst"].fallback_icon or 136048,
+        spec_key=SPEC_ELEMENTAL,
+    )
+    children.append(core_group)
+    children.extend(core_auras)
 
     # 2. Active Procs row (Modern secretAura, works in combat)
     proc_xs = centered_row_xs(len(ELEMENTAL_PROCS), PROC_ICON_SIZE, PROC_ICON_GAP)
@@ -195,6 +216,7 @@ def build_elemental_module(parent_id: str) -> ModuleOutput:
                 ready_glow=False,
                 low_mana_tint=True,
                 fallback_icon=sp.fallback_icon,
+                require_known=True,
             )
         )
         preview.append(
@@ -214,10 +236,11 @@ def build_elemental_module(parent_id: str) -> ModuleOutput:
             )
         )
 
+    direct_children_ids = [c["id"] for c in children if c.get("parent") == group_id]
     group = make_group(
         aura_id=group_id,
         uid_seed="shaman_ele_group",
-        children_ids=[c["id"] for c in children],
+        children_ids=direct_children_ids,
         parent_id=parent_id,
         x=0,
         y=0,

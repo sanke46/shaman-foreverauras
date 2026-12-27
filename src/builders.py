@@ -67,8 +67,9 @@ def make_load(
     combat_only: bool = False,
     ooc_only: bool = False,
     alive_only: bool = True,
+    spell_known: int | None = None,
 ) -> dict[str, Any]:
-    """Build ForeverAuras load table restricted to SHAMAN and optional forever_spec."""
+    """Build ForeverAuras load table restricted to SHAMAN, optional forever_spec and spellknown."""
     load: dict[str, Any] = {
         "use_never": False,
         "use_class": True,
@@ -82,6 +83,10 @@ def make_load(
     if spec_key:
         load["use_forever_spec"] = True
         load["forever_spec"] = {"single": spec_key, "multi": {spec_key: True}}
+    if spell_known is not None:
+        load["use_spellknown"] = True
+        load["spellknown"] = int(spell_known)
+        load["use_exact_spellknown"] = False
     if combat_only:
         load["use_combat"] = True
     elif ooc_only:
@@ -240,6 +245,56 @@ def make_group(
     return group
 
 
+def make_dynamic_row_group(
+    aura_id: str,
+    uid_seed: str,
+    children_ids: list[str],
+    parent_id: str,
+    x: int = 0,
+    y: int = 0,
+    space: int = 4,
+    group_icon: int | str = 136012,
+    spec_key: str | None = None,
+) -> dict[str, Any]:
+    """Centered horizontal dynamicgroup so unknown/unlearned spells collapse cleanly with no gaps."""
+    group = make_group(
+        aura_id=aura_id,
+        uid_seed=uid_seed,
+        children_ids=children_ids,
+        parent_id=parent_id,
+        x=x,
+        y=y,
+        scale=1.0,
+        group_icon=group_icon,
+        spec_key=spec_key,
+    )
+    group.update(
+        {
+            "regionType": "dynamicgroup",
+            "grow": "HORIZONTAL",
+            "align": "CENTER",
+            "centerType": "LR",
+            "space": space,
+            "stagger": 0,
+            "sort": "none",
+            "animate": False,
+            "useLimit": False,
+            "limit": 12,
+            "rowSpace": 1,
+            "columnSpace": 1,
+            "gridType": "RD",
+            "gridWidth": 12,
+            "radius": 200,
+            "rotation": 0,
+            "constantFactor": "RADIUS",
+            "arcLength": 360,
+            "fullCircle": True,
+            "stepAngle": 15,
+        }
+    )
+    return group
+
+
 def make_ability_cd(
     aura_id: str,
     uid_seed: str,
@@ -255,6 +310,7 @@ def make_ability_cd(
     show_timer: bool = True,
     border_color: tuple[float, float, float, float] = COLOR_BORDER_DARK,
     exact_spell_id: bool = False,
+    require_known: bool = True,
 ) -> dict[str, Any]:
     """Spell cooldown icon using numeric spellId (100% ruRU-compatible)."""
     sub_regions: list[dict[str, Any]] = [{"type": "subbackground"}]
@@ -339,7 +395,10 @@ def make_ability_cd(
         "config": {},
         "subRegions": sub_regions,
         "conditions": conditions,
-        "load": make_load(spec_key=spec_key),
+        "load": make_load(
+            spec_key=spec_key,
+            spell_known=int(spell_id) if require_known else None,
+        ),
         "triggers": {
             1: {
                 "untrigger": {},
@@ -969,6 +1028,197 @@ end"""
     }
 
 
+def make_totem_tick_bar(
+    aura_id: str,
+    uid_seed: str,
+    parent_id: str,
+    totem_slot: int,
+    element_label: str,
+    tick_periods: dict[int, float],
+    non_tick_ids: tuple[int, ...],
+    bar_color: tuple[float, float, float, float],
+    x: int,
+    y: int,
+    width: int = 32,
+    height: int = 5,
+) -> dict[str, Any]:
+    """Combat-safe pulse/tick bar directly under each totem icon (100% numeric Spell IDs)."""
+    tick_entries = ", ".join(f"[{sid}] = {per}" for sid, per in sorted(tick_periods.items()))
+    nontick_entries = ", ".join(f"[{sid}] = true" for sid in sorted(non_tick_ids))
+    event_tag = f"SHAMAN_FA_TOTEM_TICK_{totem_slot}"
+
+    custom_tsu = f"""function(allstates, event, arg1, arg2, arg3)
+    local SLOT = {totem_slot}
+    local TICKS = {{ {tick_entries} }}
+    local NON_TICKS = {{ {nontick_entries} }}
+    local RECALL = {{ [36936] = true }}
+
+    local function isReadable(v)
+        return v ~= nil and not (issecretvalue and issecretvalue(v))
+    end
+
+    local function stopTick()
+        if aura_env.ticker then
+            aura_env.ticker:Cancel()
+            aura_env.ticker = nil
+        end
+        aura_env.period = nil
+        allstates[""] = {{ show = false, changed = true }}
+        return true
+    end
+
+    local function slotAlive()
+        local ok, haveTotem = pcall(GetTotemInfo, SLOT)
+        if ok and isReadable(haveTotem) then
+            return haveTotem == true
+        end
+        return true
+    end
+
+    if event == "PLAYER_ENTERING_WORLD" then
+        return stopTick()
+    end
+
+    if event == "UNIT_SPELLCAST_SUCCEEDED" and arg1 == "player" and isReadable(arg3) then
+        local sid = arg3
+        if RECALL[sid] or NON_TICKS[sid] then
+            return stopTick()
+        end
+        local period = TICKS[sid]
+        if period then
+            if aura_env.ticker then
+                aura_env.ticker:Cancel()
+                aura_env.ticker = nil
+            end
+            aura_env.period = period
+            local now = GetTime()
+            allstates[""] = {{
+                show = true,
+                changed = true,
+                progressType = "timed",
+                duration = period,
+                expirationTime = now + period,
+                autoHide = false,
+            }}
+            aura_env.ticker = C_Timer.NewTicker(period, function()
+                if WeakAuras and WeakAuras.ScanEvents then
+                    WeakAuras.ScanEvents("{event_tag}")
+                end
+            end)
+            return true
+        end
+        return false
+    end
+
+    if event == "PLAYER_TOTEM_UPDATE" then
+        if aura_env.period and not slotAlive() then
+            return stopTick()
+        end
+        return false
+    end
+
+    if event == "{event_tag}" then
+        if not aura_env.period or not slotAlive() then
+            return stopTick()
+        end
+        local now = GetTime()
+        allstates[""] = {{
+            show = true,
+            changed = true,
+            progressType = "timed",
+            duration = aura_env.period,
+            expirationTime = now + aura_env.period,
+            autoHide = false,
+        }}
+        return true
+    end
+
+    return false
+end"""
+
+    return {
+        "id": aura_id,
+        "uid": stable_uid(uid_seed),
+        "parent": parent_id,
+        "regionType": "aurabar",
+        "width": width,
+        "height": height,
+        "xOffset": x,
+        "yOffset": y,
+        "anchorPoint": "CENTER",
+        "selfPoint": "CENTER",
+        "anchorFrameType": "SCREEN",
+        "frameStrata": 3,
+        "alpha": 1,
+        "orientation": "HORIZONTAL",
+        "texture": BAR_TEXTURE,
+        "textureSource": "LSM",
+        "barColor": list(bar_color),
+        "barColor2": [1, 1, 1, 1],
+        "backgroundColor": [0.04, 0.05, 0.08, 0.85],
+        "enableGradient": False,
+        "gradientOrientation": "HORIZONTAL",
+        "smoothProgress": True,
+        "overlayclip": True,
+        "icon": False,
+        "icon_side": "LEFT",
+        "icon_color": [1, 1, 1, 1],
+        "iconSource": -1,
+        "auto": True,
+        "desaturate": False,
+        "inverse": False,
+        "zoom": 0,
+        "spark": True,
+        "sparkTexture": r"Interface\CastingBar\UI-CastingBar-Spark",
+        "sparkColor": [1, 1, 1, 1],
+        "sparkBlendMode": "ADD",
+        "sparkHidden": "NEVER",
+        "sparkRotation": 0,
+        "sparkRotationMode": "AUTO",
+        "sparkHeight": height + 6,
+        "sparkWidth": 5,
+        "sparkOffsetX": 0,
+        "sparkOffsetY": 0,
+        "adjustedMin": "",
+        "adjustedMax": "",
+        "useAdjustededMin": False,
+        "useAdjustededMax": False,
+        "progressSource": [-1, ""],
+        "internalVersion": FOREVER_INTERNAL_VERSION,
+        "tocversion": FOREVER_TOC_VERSION,
+        "information": {"showNilIsFalse": True},
+        "animation": base_animation(),
+        "actions": base_actions(),
+        "authorOptions": [],
+        "config": {},
+        "subRegions": [
+            {"type": "subbackground"},
+            {"type": "subforeground"},
+            make_sub_border(COLOR_BORDER_DARK, size=1, visible=True, is_bar=True),
+        ],
+        "conditions": [],
+        "load": make_load(spec_key=None),
+        "triggers": {
+            1: {
+                "untrigger": {},
+                "trigger": {
+                    "type": "custom",
+                    "custom_type": "stateupdate",
+                    "check": "event",
+                    "events": f"UNIT_SPELLCAST_SUCCEEDED:player, PLAYER_TOTEM_UPDATE, PLAYER_ENTERING_WORLD, {event_tag}",
+                    "custom": custom_tsu,
+                    "customVariables": "{}",
+                    "unit": "player",
+                    "debuffType": "HELPFUL",
+                },
+            },
+            "disjunctive": "any",
+            "activeTriggerMode": 1,
+        },
+        "desc": f"Таймер тика тотема ({element_label})",
+    }
+
+
 def make_swing_timer_bar(
     aura_id: str,
     uid_seed: str,
@@ -979,10 +1229,45 @@ def make_swing_timer_bar(
     height: int,
     bar_color: tuple[float, float, float, float],
     oor_color: tuple[float, float, float, float],
-    spec_key: str,
+    spec_key: str | None = None,
     swing_type: int = 0,
+    show_timer: bool = True,
+    label_text: str | None = None,
 ) -> dict[str, Any]:
-    """Native ForeverAuras Swing Timer bar (PLAYER_SWING API, combat-safe + melee range color)."""
+    """Native ForeverAuras Swing Timer bar (PLAYER_SWING API, combat-safe + timer + melee range color)."""
+    sub_regions: list[dict[str, Any]] = [
+        {"type": "subbackground"},
+        {"type": "subforeground"},
+    ]
+    if label_text:
+        sub_regions.append(
+            make_sub_text(
+                label_text,
+                max(9, int(height * 0.72)),
+                "INNER_LEFT",
+                x_off=6,
+                y_off=0,
+                color=(1.0, 0.95, 0.85, 0.95),
+                self_point="LEFT",
+            )
+        )
+    if show_timer:
+        sub_regions.append(
+            make_sub_text(
+                "%p",
+                max(10, int(height * 0.78)),
+                "INNER_RIGHT",
+                x_off=-6,
+                y_off=0,
+                self_point="RIGHT",
+                extra={
+                    "text_text_format_p_time_dynamic_threshold": 10,
+                    "text_text_format_p_time_precision": 1,
+                },
+            )
+        )
+    sub_regions.append(make_sub_border(COLOR_BORDER_DARK, size=1, visible=True, is_bar=True))
+
     return {
         "id": aura_id,
         "uid": stable_uid(uid_seed),
@@ -1017,13 +1302,13 @@ def make_swing_timer_bar(
         "zoom": 0,
         "spark": True,
         "sparkTexture": r"Interface\CastingBar\UI-CastingBar-Spark",
-        "sparkColor": [1, 0.9, 0.6, 1],
+        "sparkColor": [1, 0.95, 0.7, 1],
         "sparkBlendMode": "ADD",
         "sparkHidden": "NEVER",
         "sparkRotation": 0,
         "sparkRotationMode": "AUTO",
         "sparkHeight": height + 6,
-        "sparkWidth": 6,
+        "sparkWidth": 8,
         "sparkOffsetX": 0,
         "sparkOffsetY": 0,
         "adjustedMin": "",
@@ -1038,11 +1323,7 @@ def make_swing_timer_bar(
         "actions": base_actions(),
         "authorOptions": [],
         "config": {},
-        "subRegions": [
-            {"type": "subbackground"},
-            {"type": "subforeground"},
-            make_sub_border(COLOR_BORDER_DARK, size=1, visible=True, is_bar=True),
-        ],
+        "subRegions": sub_regions,
         "conditions": [
             {
                 "check": {"trigger": 1, "variable": "inRange", "value": 0},
@@ -1081,10 +1362,11 @@ def make_maelstrom_pip(
     pip_color: tuple[float, float, float, float],
     spec_key: str,
 ) -> dict[str, Any]:
-    """One glowing charge pip (1..5) for Maelstrom Weapon using Modern secretAura.
+    """One charge pip (1..5) for Maelstrom Weapon using Modern secretAura.
 
-    Uses a tinted icon region with Square_FullWhite.tga (built-in ForeverAuras texture)
-    because ForeverAuras Modern Auras (secretAura) natively draw icon/progress regions in combat.
+    Pips 1..4 use `>= 1..4`; pip 5 uses `= 5` (matching the proven 5-stack exact formatter
+    in ForeverAuras SecretAuraSingle.lua) without pixel glow on the 10px bar, ensuring all
+    5 segments reliably illuminate at 5 stacks.
     """
     is_fifth = stack_threshold == 5
     return make_secret_aura_icon(
@@ -1102,12 +1384,10 @@ def make_maelstrom_pip(
         own_only=True,
         spec_key=spec_key,
         stacks=stack_threshold,
-        stacks_op=">=",
+        stacks_op="=" if is_fifth else ">=",
         show_timer=False,
         show_stacks=False,
-        glow=is_fifth,
-        glow_type="pixel",
-        glow_color=pip_color,
+        glow=False,
         border_color=COLOR_BORDER_DARK,
         display_icon=r"Interface\AddOns\ForeverAuras\Media\Textures\Square_FullWhite.tga",
         icon_source=0,

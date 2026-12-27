@@ -19,7 +19,7 @@ DIST_DIR = ROOT_DIR / "dist"
 DOCS_DIR = ROOT_DIR / "docs"
 DOCS_PACKS_DIR = DOCS_DIR / "packs"
 
-PACK_VERSION = "v1.0.0"
+PACK_VERSION = "v1.1.0"
 AUTHOR_NAME = "sanke46"
 
 PACK_META: dict[str, tuple[str, str]] = {
@@ -377,7 +377,7 @@ def _render_wago_html(
     position: relative;
     width: 100%;
     max-width: 560px;
-    height: 336px;
+    height: 368px;
     margin: 0 auto;
     background:
       radial-gradient(circle at 50% 50%, rgba(0,112,221,0.14), transparent 65%),
@@ -407,7 +407,8 @@ def _render_wago_html(
   .hud-item:hover {{ transform: translate(-50%, -50%) scale(1.06); z-index: 40 !important; }}
   .hud-item.kind-bar {{ justify-content: space-between; padding: 0 8px; }}
   .hud-item.kind-fsr {{ border: none; border-radius: 2px; font-size: 0; box-shadow: 0 0 8px rgba(250,204,21,0.9); z-index: 15; }}
-  .hud-item.kind-swing {{ border-width: 1px; font-size: 9px; }}
+  .hud-item.kind-swing {{ border-width: 1px; font-size: 10px; justify-content: space-between; padding: 0 7px; }}
+  .hud-item.kind-tick {{ border-width: 1px; font-size: 0; border-radius: 1px; box-shadow: 0 0 6px rgba(255,255,255,0.35); }}
   .hud-item.kind-pip {{ border-width: 1px; font-size: 9px; border-radius: 2px; }}
   .hud-item.kind-pip.off {{ opacity: 0.16; filter: grayscale(1); }}
   .hud-item.kind-alert {{ box-shadow: 0 0 14px rgba(239,68,68,0.85); border-color: #ef4444; }}
@@ -582,12 +583,12 @@ def _render_wago_html(
         <div id="tooltip" class="tooltip-bar">Наведите на любой элемент HUD, чтобы увидеть Spell ID и назначение</div>
 
         <div class="desc-copy">
-          <strong>Что внутри единого пака «Шаман HUD»:</strong>
+          <strong>Что внутри единого пака «Шаман HUD» ({PACK_VERSION}):</strong>
           <ul>
-            <li><strong>Общее (все 3 спека):</strong> полоса маны + 5-секундное правило (FSR), таймеры 4 тотемов (Огонь/Земля/Вода/Воздух), напоминания об отсутствующем Щите и Чарке оружия (&lt;5 мин), 8 ключевых утилити-КД.</li>
-            <li><strong>Совершенствование (Энх):</strong> 5 сегментов <em>Оружия Водоворота</em> (<code>408505</code>) + крупный сигнал со свечением и звуком <code>Empowered.ogg</code> на 5 стаках, нативный <em>Swing Timer</em> (краснеет вне мили-радиуса), Шквал, Ярость предсказателя, Удар бури + дебаффы на цели.</li>
-            <li><strong>Стихии (Элем):</strong> Выброс лавы (Ready Glow), Кольцо огня, ЦМ, шоки, ДоТ Огненного шока на цели, Ясность мысли, Покорение стихий, Опустошение стихий.</li>
-            <li><strong>Исцеление (Рестор):</strong> Быстрина, Природная стремительность, Прилив маны, Приливные волны, заряды Водного/Земляного щитов и блок 2×2 диспелов.</li>
+            <li><strong>Общее (все 3 спека):</strong> заметный <strong>Тик автоатак</strong> (14px с таймером и искрой), полоса маны + 5-секундное правило (FSR), <strong>4 тотема + полоски их тиков</strong> (Магма 2с / Опаляющий 2.2с / Трепет и Оковы 3с / Поток и Источник маны 2с / Прилив 3с / Очищение 5с / ВФ 5с), <strong>умный слот Щита</strong> (показывает активный Водный / Молний / Земляной щит со стаками и таймером, либо красное «Щит!»), напоминание о Чарке оружия, и авто-центрированный ряд утилит.</li>
+            <li><strong>Совершенствование (Энх):</strong> <strong>5/5 пипов Оружия Водоворота</strong> (<code>408505</code>) + крупная <strong>иконка Молнии</strong> со стаком <code>5</code>, свечением и звуком <code>Empowered.ogg</code>, доп. полоска взмаха Левой руки (OH для дуалов), авто-центрированный ряд КД (невыученная <em>Ярость предсказателя</em> скрывается без пустой клетки!), Шквал, Удар бури и дебаффы на цели.</li>
+            <li><strong>Стихии (Элем):</strong> авто-центрированный ряд КД (Выброс лавы с Ready Glow, Кольцо огня, ЦМ, шоки, Покорение стихий), ДоТ Огненного шока на цели, Ясность мысли, Опустошение стихий.</li>
+            <li><strong>Исцеление (Рестор):</strong> авто-центрированный ряд КД (Быстрина, Природная стремительность, Прилив маны, Цепное исцеление, волны), Приливные волны, ХоТ Быстрины на цели и блок 2×2 диспелов.</li>
             <li><strong>Совместимость с ruRU и боем:</strong> все триггеры работают строго по числовым <code>spellId</code> и через Modern Auras (<code>secretAura</code> / Blizzard CDM).</li>
           </ul>
         </div>
@@ -698,7 +699,7 @@ function render() {{
 
   const visible = ITEMS.filter(it => it.spec === 'common' || it.spec === currentSpec);
   const cx = 280;
-  const cy = 185;
+  const cy = 200;
 
   for (const it of visible) {{
     const el = document.createElement('div');
@@ -723,7 +724,9 @@ function render() {{
 
     if (it.kind === 'bar') {{
       el.innerHTML = '<span>4.2k</span><span>78%</span>';
-    }} else if (it.kind === 'fsr') {{
+    }} else if (it.kind === 'swing' && it.height >= 12) {{
+      el.innerHTML = '<span>Автоатака</span><span>2.4</span>';
+    }} else if (it.kind === 'fsr' || it.kind === 'tick') {{
       el.textContent = '';
     }} else {{
       el.textContent = it.short;
@@ -844,7 +847,7 @@ def build() -> dict[str, Path]:
         assert "\n" not in wa_str and "\r" not in wa_str
         encoded_packs[pack_key] = wa_str
         leaf_counts[pack_key] = sum(
-            1 for ch in transmit.get("c", []) if ch.get("regionType") != "group"
+            1 for ch in transmit.get("c", []) if ch.get("regionType") not in ("group", "dynamicgroup")
         )
         if pack_key == "00_shaman_master_all_specs":
             master_preview = preview_items

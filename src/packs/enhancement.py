@@ -1,10 +1,12 @@
 """Enhancement Shaman module (load.forever_spec = SHAMAN_ENHANCEMENT).
 
 Includes:
-- 5-pip Maelstrom Weapon tracker + big 5-stack glowing icon & sound (inspired by wago.io/LF5o4UYi3)
-- Native ForeverAuras Swing Timer bar (Main Hand, turns red out of melee range)
+- 5-pip Maelstrom Weapon tracker (pips 1..4 `>=`, pip 5 `=` for reliable 5/5 illumination)
+- Big 5-stack Lightning Bolt icon (fileID 136048) + stack count 5 + timer + glow + Empowered sound
+- Off-Hand Swing Timer bar (dual-wield companion above MH bar; hidden with 2H)
 - Flurry, Rage of the Farseer, Clearcasting procs (Modern secretAura)
-- 6 core rotational CDs + Target Flame Shock & Stormstrike debuffs
+- Centered dynamicgroup core CDs (unlearned Rage of the Farseer / Stormstrike collapses with zero gap!)
+- Target Flame Shock & Stormstrike debuffs
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..builders import (
     make_ability_cd,
+    make_dynamic_row_group,
     make_group,
     make_maelstrom_pip,
     make_secret_aura_icon,
@@ -26,7 +29,7 @@ from ..layout import (
     COLOR_GLOW_READY,
     COLOR_MAELSTROM_5,
     COLOR_MAELSTROM_PIP,
-    COLOR_SWING,
+    COLOR_SWING_OH,
     COLOR_SWING_OOR,
     CORE_ICON_GAP,
     CORE_ICON_SIZE,
@@ -37,16 +40,21 @@ from ..layout import (
     PROC_ICON_SIZE,
     SIDE_ICON_GAP,
     SIDE_ICON_SIZE,
-    SWING_BAR_HEIGHT,
+    SWING_OH_BAR_HEIGHT,
     X_LEFT_COL,
     Y_CORE_ROW,
     Y_MAELSTROM_ICON,
     Y_MAELSTROM_PIPS,
     Y_PROCS_ROW,
-    Y_SWING_BAR,
+    Y_SWING_OH_BAR,
     centered_row_xs,
 )
-from ..spells import MAELSTROM_ICON_PATH, MAELSTROM_SOUND_PATH, SPEC_ENHANCEMENT, SPELLS
+from ..spells import (
+    LIGHTNING_BOLT_ICON,
+    MAELSTROM_SOUND_PATH,
+    SPEC_ENHANCEMENT,
+    SPELLS,
+)
 
 if TYPE_CHECKING:
     from . import ModuleOutput
@@ -75,7 +83,7 @@ def build_enhancement_module(parent_id: str) -> ModuleOutput:
     children: list[dict[str, Any]] = []
     preview: list[PreviewItem] = []
 
-    # 1. Maelstrom Weapon 5-pip charge bar (stacks >= 1 .. >= 5, Modern secretAura)
+    # 1. Maelstrom Weapon 5-pip charge bar (1..4 `>=`, 5 `=` -> all 5 cleanly lit at 5 stacks!)
     mw = SPELLS["maelstrom_weapon"]
     pip_width = (BAR_WIDTH - 4 * MAELSTROM_PIP_GAP) // 5  # 53px each
     pip_xs = centered_row_xs(5, pip_width, MAELSTROM_PIP_GAP)
@@ -107,16 +115,16 @@ def build_enhancement_module(parent_id: str) -> ModuleOutput:
                 y=Y_MAELSTROM_PIPS,
                 width=pip_width,
                 height=MAELSTROM_PIP_HEIGHT,
-                color="#22d3ee" if stack_idx == 5 else "#06b6d4",
+                color="#facc15" if stack_idx == 5 else "#06b6d4",
                 spell_id=mw.spell_id,
-                note=f"Заряд Водоворота >= {stack_idx} (ID 408505)",
+                note=f"Заряд Водоворота {'= 5' if stack_idx == 5 else f'>= {stack_idx}'} (ID 408505)",
             )
         )
 
-    # 2. Big Maelstrom Weapon 5-stack ready icon + glow + Empowered sound (LF5o4UYi3 style)
+    # 2. Big Maelstrom Weapon 5-stack ready icon: crisp Lightning Bolt (136048) + "5" + timer + glow + sound
     children.append(
         make_secret_aura_icon(
-            aura_id="Энх Водоворот: 5 СТАКОВ (ГОТОВО!)",
+            aura_id="Энх Водоворот: 5 СТАКОВ (МОЛНИЯ!)",
             uid_seed="shaman_enh_mw_5_alert",
             parent_id=group_id,
             rank_spell_ids=mw.rank_ids,
@@ -132,12 +140,12 @@ def build_enhancement_module(parent_id: str) -> ModuleOutput:
             stacks=5,
             stacks_op="=",
             show_timer=True,
-            show_stacks=False,
+            show_stacks=True,
             glow=True,
             glow_type="buttonOverlay",
             glow_color=COLOR_GLOW_MAELSTROM,
             border_color=COLOR_MAELSTROM_5,
-            display_icon=MAELSTROM_ICON_PATH,
+            display_icon=LIGHTNING_BOLT_ICON,
             icon_source=0,
             sound_path=MAELSTROM_SOUND_PATH,
         )
@@ -145,49 +153,51 @@ def build_enhancement_module(parent_id: str) -> ModuleOutput:
     preview.append(
         PreviewItem(
             key="enh_mw_5_icon",
-            label="Оружие Водоворота — 5 стаков! (звук + свечение)",
-            short="ВОД 5!",
+            label="Оружие Водоворота — 5 стаков! (Молния + звук + свечение)",
+            short="⚡ 5",
             spec="enhancement",
             kind="proc",
             x=0,
             y=Y_MAELSTROM_ICON,
             width=MAELSTROM_5_ICON_SIZE,
             height=MAELSTROM_5_ICON_SIZE,
-            color="#06b6d4",
+            color="#0ea5e9",
             spell_id=mw.spell_id,
-            note="Крупный сигнал + звук Empowered.ogg на 5 стаках (как LF5o4UYi3)",
+            note="Иконка Молнии (ID 136048) + цифра 5 + свечение + звук Empowered.ogg",
         )
     )
 
-    # 3. Native Swing Timer (Main Hand) directly above Mana bar
+    # 3. Off-Hand Swing Timer (dual-wield companion directly above MH Swing bar; invisible with 2H)
     children.append(
         make_swing_timer_bar(
-            aura_id="Энх: Таймер взмаха (Правая рука)",
-            uid_seed="shaman_enh_swing_mh",
+            aura_id="Энх: Тик автоатак (Левая рука / OH)",
+            uid_seed="shaman_enh_swing_oh",
             parent_id=group_id,
             x=0,
-            y=Y_SWING_BAR,
+            y=Y_SWING_OH_BAR,
             width=BAR_WIDTH,
-            height=SWING_BAR_HEIGHT,
-            bar_color=COLOR_SWING,
+            height=SWING_OH_BAR_HEIGHT,
+            bar_color=COLOR_SWING_OH,
             oor_color=COLOR_SWING_OOR,
             spec_key=SPEC_ENHANCEMENT,
-            swing_type=0,
+            swing_type=1,
+            show_timer=False,
+            label_text=None,
         )
     )
     preview.append(
         PreviewItem(
-            key="enh_swing_mh",
-            label="Таймер взмаха (MH)",
-            short="Взмах 2.6с",
+            key="enh_swing_oh",
+            label="Тик автоатак — Левая рука (OH, если дуалы)",
+            short="OH",
             spec="enhancement",
             kind="swing",
             x=0,
-            y=Y_SWING_BAR,
+            y=Y_SWING_OH_BAR,
             width=BAR_WIDTH,
-            height=SWING_BAR_HEIGHT,
-            color="#f59e0b",
-            note="Нативный Swing Timer (краснеет вне мили-радиуса)",
+            height=SWING_OH_BAR_HEIGHT,
+            color="#eab308",
+            note="Скрыта с двуручником; показывает взмах левой руки при дуалах",
         )
     )
 
@@ -235,23 +245,26 @@ def build_enhancement_module(parent_id: str) -> ModuleOutput:
             )
         )
 
-    # 5. Core 6 rotational CDs (44x44)
+    # 5. Core 6 rotational CDs in centered horizontal dynamicgroup (unlearned Rage hides with zero gap!)
+    core_group_id = "Энх: Основной ряд КД"
+    core_auras: list[dict[str, Any]] = []
     core_xs = centered_row_xs(len(ENHANCEMENT_CORE), CORE_ICON_SIZE, CORE_ICON_GAP)
     for (key, ready_glow), x in zip(ENHANCEMENT_CORE, core_xs):
         sp = SPELLS[key]
-        children.append(
+        core_auras.append(
             make_ability_cd(
                 aura_id=f"Энх КД: {sp.ru_name}",
                 uid_seed=f"shaman_enh_cd_{key}",
-                parent_id=group_id,
+                parent_id=core_group_id,
                 spell_id=sp.spell_id,
-                x=x,
-                y=Y_CORE_ROW,
+                x=0,
+                y=0,
                 size=CORE_ICON_SIZE,
                 spec_key=SPEC_ENHANCEMENT,
                 ready_glow=ready_glow,
                 low_mana_tint=True,
                 fallback_icon=sp.fallback_icon,
+                require_known=True,
             )
         )
         preview.append(
@@ -267,9 +280,22 @@ def build_enhancement_module(parent_id: str) -> ModuleOutput:
                 height=CORE_ICON_SIZE,
                 color=sp.color,
                 spell_id=sp.spell_id,
-                note=f"Основной КД Энха ({sp.en_name}, ID {sp.spell_id})",
+                note=f"Основной КД Энха ({sp.en_name}, ID {sp.spell_id}; скрывается без пустой клетки если не выучено)",
             )
         )
+    core_group = make_dynamic_row_group(
+        aura_id=core_group_id,
+        uid_seed="shaman_enh_core_dyn_row",
+        children_ids=[a["id"] for a in core_auras],
+        parent_id=group_id,
+        x=0,
+        y=Y_CORE_ROW,
+        space=CORE_ICON_GAP,
+        group_icon=SPELLS["stormstrike"].fallback_icon or 132314,
+        spec_key=SPEC_ENHANCEMENT,
+    )
+    children.append(core_group)
+    children.extend(core_auras)
 
     # 6. Left column: Target Flame Shock DoT + Target Stormstrike debuff
     fs = SPELLS["flame_shock"]
@@ -351,10 +377,11 @@ def build_enhancement_module(parent_id: str) -> ModuleOutput:
         )
     )
 
+    direct_children_ids = [c["id"] for c in children if c.get("parent") == group_id]
     group = make_group(
         aura_id=group_id,
         uid_seed="shaman_enh_group",
-        children_ids=[c["id"] for c in children],
+        children_ids=direct_children_ids,
         parent_id=parent_id,
         x=0,
         y=0,

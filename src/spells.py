@@ -21,8 +21,9 @@ SPEC_RESTORATION = "SHAMAN_RESTORATION"
 
 ALL_SHAMAN_SPECS = (SPEC_ELEMENTAL, SPEC_ENHANCEMENT, SPEC_RESTORATION)
 
-# Built-in ForeverAuras media assets (verified in neroxrw/foreverauras repository)
-MAELSTROM_ICON_PATH = r"Interface\AddOns\ForeverAuras\Media\Icons\FojjiCore\maelstrom_weapon.tga"
+# Built-in WoW & ForeverAuras media assets
+LIGHTNING_BOLT_ICON = 136048  # Crisp Blizzard Lightning Bolt icon for Maelstrom 5 ready signal
+MAELSTROM_ICON_PATH = LIGHTNING_BOLT_ICON
 MAELSTROM_SOUND_PATH = r"Interface\AddOns\ForeverAuras\Media\Sounds\Empowered.ogg"
 SHAMAN_CLASS_ICON = r"Interface\Icons\Spell_Nature_BloodLust"
 
@@ -456,3 +457,45 @@ TOTEM_SLOTS = (
     (3, "Вода", (0.15, 0.72, 0.98, 1.0), "#38bdf8", 135861),
     (4, "Воздух", (0.65, 0.85, 1.00, 1.0), "#93c5fd", 136039),
 )
+
+# Pulsing / ticking totem spell IDs per slot (1=Fire, 2=Earth, 3=Water, 4=Air) -> period in seconds.
+# Used by language-independent totem tick bars via UNIT_SPELLCAST_SUCCEEDED:player.
+TOTEM_TICK_PERIODS_BY_SLOT: dict[int, dict[int, float]] = {
+    1: {
+        # Magma Totem (2.0s AoE pulse)
+        8190: 2.0, 10585: 2.0, 10586: 2.0, 10587: 2.0,
+        # Searing Totem (~2.2s bolt)
+        3599: 2.2, 6363: 2.2, 6364: 2.2, 6365: 2.2, 10437: 2.2, 10438: 2.2,
+    },
+    2: {
+        # Tremor Totem (3.0s fear/charm/sleep cleanse pulse)
+        8143: 3.0,
+        # Earthbind Totem (3.0s slow pulse)
+        2484: 3.0,
+        # Stoneclaw Totem (2.0s threat pulse)
+        5730: 2.0, 6390: 2.0, 6391: 2.0, 6392: 2.0, 10427: 2.0, 10428: 2.0,
+    },
+    3: {
+        # Healing Stream Totem (2.0s heal tick)
+        5394: 2.0, 6375: 2.0, 6377: 2.0, 10462: 2.0, 10463: 2.0,
+        # Mana Spring Totem (2.0s mana tick)
+        5675: 2.0, 10495: 2.0, 10496: 2.0, 10497: 2.0,
+        # Mana Tide Totem (3.0s mana tick)
+        16190: 3.0, 17354: 3.0, 17359: 3.0,
+        # Poison & Disease Cleansing Totems (5.0s dispel pulse)
+        8166: 5.0,
+        8170: 5.0,
+    },
+    4: {
+        # Windfury Totem (5.0s buff refresh pulse)
+        8512: 5.0, 10613: 5.0, 10614: 5.0,
+    },
+}
+
+# Non-ticking totem spell IDs per slot so replacing a ticking totem stops the old tick bar immediately
+TOTEM_NON_TICK_BY_SLOT: dict[int, tuple[int, ...]] = {
+    1: (8184, 10537, 10538, 8227, 8249, 10526, 16387),
+    2: (8071, 8154, 8155, 10406, 10407, 10408, 8075, 8160, 8161, 10442, 25361),
+    3: (8181, 10478, 10479),
+    4: (8177, 8835, 10627, 25359, 10595, 10600, 10601, 15107, 15111, 15112, 6495),
+}

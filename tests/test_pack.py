@@ -186,6 +186,53 @@ class TestPackIntegrity(unittest.TestCase):
             self.assertIn("ShamanForeverAuras/00_shaman_master_all_specs.txt", names)
             self.assertEqual(len(names), 7)
 
+    def test_v1_1_user_feedback_fixes(self) -> None:
+        master_str = self.written["00_shaman_master_all_specs"].read_text(encoding="ascii")
+        decoded = decode_wa_string(master_str)
+        by_id = {a["id"]: a for a in [decoded["d"], *decoded["c"]]}
+
+        # 1. Rage of the Farseer hides when unlearned + lives inside centered dynamicgroup
+        rage_cd = by_id["Энх КД: Ярость предсказателя"]
+        self.assertTrue(rage_cd["load"]["use_spellknown"])
+        self.assertEqual(rage_cd["load"]["spellknown"], 425336)
+        self.assertFalse(rage_cd["load"]["use_exact_spellknown"])
+        enh_row = by_id[rage_cd["parent"]]
+        self.assertEqual(enh_row["regionType"], "dynamicgroup")
+        self.assertEqual(enh_row["grow"], "HORIZONTAL")
+
+        # 2. Maelstrom Weapon: pip 5 uses "=" without pixel glow, 5-stack uses Lightning Bolt 136048 + stacks
+        pip5 = by_id["Энх Водоворот: Заряд 5"]
+        self.assertEqual(pip5["triggers"][1]["trigger"]["secretStacks"], 5)
+        self.assertEqual(pip5["triggers"][1]["trigger"]["secretStacksOperator"], "=")
+        self.assertFalse(any(sr.get("type") == "subglow" for sr in pip5["subRegions"]))
+
+        mw5 = by_id["Энх Водоворот: 5 СТАКОВ (МОЛНИЯ!)"]
+        self.assertEqual(mw5["displayIcon"], 136048)
+        self.assertEqual(mw5["triggers"][1]["trigger"]["secretStacks"], 5)
+        self.assertEqual(mw5["triggers"][1]["trigger"]["secretStacksOperator"], "=")
+        self.assertTrue(any(sr.get("text_text") == "%s" for sr in mw5["subRegions"]))
+
+        # 3. Unified Smart Shield slot: active Water/Lightning/Earth shields at exact same coords as Missing Shield
+        miss_shield = by_id["Напоминание: Нет Щита"]
+        for name in ("Активный щит: Водный щит", "Активный щит: Щит молний", "Активный щит: Щит земли"):
+            active_sh = by_id[name]
+            self.assertEqual(active_sh["xOffset"], miss_shield["xOffset"])
+            self.assertEqual(active_sh["yOffset"], miss_shield["yOffset"])
+            self.assertTrue(any(sr.get("text_text") == "%s" for sr in active_sh["subRegions"]))
+
+        # 4. 4 Totem tick bars exist
+        for elem in ("Огонь", "Земля", "Вода", "Воздух"):
+            tick_bar = by_id[f"Тик тотема: {elem}"]
+            self.assertEqual(tick_bar["regionType"], "aurabar")
+            self.assertIn("UNIT_SPELLCAST_SUCCEEDED:player", tick_bar["triggers"][1]["trigger"]["events"])
+
+        # 5. Swing Timer MH (common, 14px, timer) + OH (Enhancement)
+        mh = by_id["Общее: Тик автоатак (Правая рука)"]
+        self.assertGreaterEqual(mh["height"], 14)
+        self.assertTrue(any(sr.get("text_text") == "%p" for sr in mh["subRegions"]))
+        oh = by_id["Энх: Тик автоатак (Левая рука / OH)"]
+        self.assertEqual(oh["triggers"][1]["trigger"]["swingType"], 1)
+
 
 if __name__ == "__main__":
     unittest.main()

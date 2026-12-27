@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-from ..builders import make_ability_cd, make_group, make_secret_aura_icon
+from ..builders import (
+    make_ability_cd,
+    make_dynamic_row_group,
+    make_group,
+    make_secret_aura_icon,
+)
 from ..layout import (
     COLOR_BORDER_PROC,
     COLOR_GLOW_READY,
@@ -12,7 +17,6 @@ from ..layout import (
     CORE_ICON_SIZE,
     PROC_ICON_GAP,
     PROC_ICON_SIZE,
-    SIDE_ICON_GAP,
     SIDE_ICON_SIZE,
     UTILITY_ICON_SIZE,
     X_LEFT_COL,
@@ -60,23 +64,26 @@ def build_restoration_module(parent_id: str) -> ModuleOutput:
     children: list[dict[str, Any]] = []
     preview: list[PreviewItem] = []
 
-    # 1. Core 6 healing spells & CDs (44x44)
+    # 1. Core 6 healing spells & CDs in centered dynamicgroup
+    core_group_id = "Рестор: Основной ряд КД"
+    core_auras: list[dict[str, Any]] = []
     core_xs = centered_row_xs(len(RESTORATION_CORE), CORE_ICON_SIZE, CORE_ICON_GAP)
     for (key, ready_glow), x in zip(RESTORATION_CORE, core_xs):
         sp = SPELLS[key]
-        children.append(
+        core_auras.append(
             make_ability_cd(
                 aura_id=f"Рестор КД: {sp.ru_name}",
                 uid_seed=f"shaman_resto_cd_{key}",
-                parent_id=group_id,
+                parent_id=core_group_id,
                 spell_id=sp.spell_id,
-                x=x,
-                y=Y_CORE_ROW,
+                x=0,
+                y=0,
                 size=CORE_ICON_SIZE,
                 spec_key=SPEC_RESTORATION,
                 ready_glow=ready_glow,
                 low_mana_tint=True,
                 fallback_icon=sp.fallback_icon,
+                require_known=True,
             )
         )
         preview.append(
@@ -92,9 +99,22 @@ def build_restoration_module(parent_id: str) -> ModuleOutput:
                 height=CORE_ICON_SIZE,
                 color=sp.color,
                 spell_id=sp.spell_id,
-                note=f"Основной слот Рестора ({sp.en_name}, ID {sp.spell_id})",
+                note=f"Основной слот Рестора ({sp.en_name}, ID {sp.spell_id}; авто-скрытие если не выучено)",
             )
         )
+    core_group = make_dynamic_row_group(
+        aura_id=core_group_id,
+        uid_seed="shaman_resto_core_dyn_row",
+        children_ids=[a["id"] for a in core_auras],
+        parent_id=group_id,
+        x=0,
+        y=Y_CORE_ROW,
+        space=CORE_ICON_GAP,
+        group_icon=SPELLS["riptide"].fallback_icon or 136042,
+        spec_key=SPEC_RESTORATION,
+    )
+    children.append(core_group)
+    children.extend(core_auras)
 
     # 2. Active Procs row (Tidal Waves stacks, Nature's Swiftness active, Clearcasting)
     proc_xs = centered_row_xs(len(RESTORATION_PROCS), PROC_ICON_SIZE, PROC_ICON_GAP)
@@ -140,83 +160,43 @@ def build_restoration_module(parent_id: str) -> ModuleOutput:
             )
         )
 
-    # 3. Left column: Active Water Shield stacks/timer + Earth Shield status
-    ws = SPELLS["water_shield"]
+    # 3. Left column: Active Riptide HoT on target (Water/Earth Shields are now in the unified right Shield slot!)
+    rt = SPELLS["riptide"]
     children.append(
         make_secret_aura_icon(
-            aura_id="Рестор Щит: Водный щит (стаки)",
-            uid_seed="shaman_resto_water_shield_active",
+            aura_id="Рестор Цель: Быстрина (ХоТ)",
+            uid_seed="shaman_resto_target_riptide",
             parent_id=group_id,
-            rank_spell_ids=ws.rank_ids,
+            rank_spell_ids=rt.rank_ids,
             x=X_LEFT_COL,
             y=Y_CORE_ROW,
             width=SIDE_ICON_SIZE,
             height=SIDE_ICON_SIZE,
-            unit="player",
+            unit="target",
             debuff_type="HELPFUL",
             show_on="showOnActive",
             own_only=True,
             spec_key=SPEC_RESTORATION,
             show_timer=True,
-            show_stacks=True,
+            show_stacks=False,
             border_color=COLOR_BORDER_PROC,
-            display_icon=ws.fallback_icon,
+            display_icon=rt.fallback_icon,
         )
     )
     preview.append(
         PreviewItem(
-            key="resto_water_shield",
-            label="Водный щит (заряды и таймер)",
-            short="ВЩ 3",
+            key="resto_target_riptide",
+            label="Быстрина на цели (ХоТ)",
+            short="Быстр",
             spec="restoration",
             kind="proc",
             x=X_LEFT_COL,
             y=Y_CORE_ROW,
             width=SIDE_ICON_SIZE,
             height=SIDE_ICON_SIZE,
-            color=ws.color,
-            spell_id=ws.spell_id,
-            note="Показывает оставшиеся заряды Водного щита",
-        )
-    )
-
-    es = SPELLS["earth_shield"]
-    es_y = Y_CORE_ROW - SIDE_ICON_SIZE - SIDE_ICON_GAP  # -89
-    children.append(
-        make_secret_aura_icon(
-            aura_id="Рестор Щит: Щит земли (на себе)",
-            uid_seed="shaman_resto_earth_shield_active",
-            parent_id=group_id,
-            rank_spell_ids=es.rank_ids,
-            x=X_LEFT_COL,
-            y=es_y,
-            width=SIDE_ICON_SIZE,
-            height=SIDE_ICON_SIZE,
-            unit="player",
-            debuff_type="HELPFUL",
-            show_on="showOnActive",
-            own_only=False,
-            spec_key=SPEC_RESTORATION,
-            show_timer=True,
-            show_stacks=True,
-            border_color=(0.96, 0.62, 0.04, 1.0),
-            display_icon=es.fallback_icon,
-        )
-    )
-    preview.append(
-        PreviewItem(
-            key="resto_earth_shield",
-            label="Щит земли (стаки)",
-            short="ЩЗ",
-            spec="restoration",
-            kind="proc",
-            x=X_LEFT_COL,
-            y=es_y,
-            width=SIDE_ICON_SIZE,
-            height=SIDE_ICON_SIZE,
-            color=es.color,
-            spell_id=es.spell_id,
-            note="Статус Щита земли",
+            color=rt.color,
+            spell_id=rt.spell_id,
+            note="Таймер вашей Быстрины на выбранной союзной цели",
         )
     )
 
@@ -236,6 +216,7 @@ def build_restoration_module(parent_id: str) -> ModuleOutput:
                 ready_glow=False,
                 low_mana_tint=True,
                 fallback_icon=sp.fallback_icon,
+                require_known=True,
             )
         )
         preview.append(
@@ -255,10 +236,11 @@ def build_restoration_module(parent_id: str) -> ModuleOutput:
             )
         )
 
+    direct_children_ids = [c["id"] for c in children if c.get("parent") == group_id]
     group = make_group(
         aura_id=group_id,
         uid_seed="shaman_resto_group",
-        children_ids=[c["id"] for c in children],
+        children_ids=direct_children_ids,
         parent_id=parent_id,
         x=0,
         y=0,
