@@ -28,8 +28,12 @@ Y_TOTEMS_ROW = -123     # 4 active totem timers (Fire / Earth / Water / Air, 32x
 Y_TOTEM_TICKS_ROW = -142  # 4 totem pulse/tick bars directly under each totem icon (32x5)
 
 # Side columns (relative to HUD center)
-X_LEFT_COL = -174       # Left margin: Target DoTs / Debuffs / Shields (44x44)
+X_LEFT_COL = -174       # Left margin: Target DoTs / Debuffs / HoTs (44x44)
 X_RIGHT_COL = 174       # Right margin: Missing Buff & Weapon Imbue alerts (44x44)
+X_TOTEM_RADAR = 266     # Far-right Totem Range Radar (116x64, clean 12px gap from right alerts)
+Y_TOTEM_RADAR = -12
+TOTEM_RADAR_WIDTH = 116
+TOTEM_RADAR_HEIGHT = 64
 
 # Sizes
 CORE_ICON_SIZE = 44

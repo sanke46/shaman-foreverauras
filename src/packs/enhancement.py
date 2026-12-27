@@ -121,7 +121,8 @@ def build_enhancement_module(parent_id: str) -> ModuleOutput:
             )
         )
 
-    # 2. Big Maelstrom Weapon 5-stack ready icon: crisp Lightning Bolt (136048) + "5" + timer + glow + sound
+    # 2. Big Maelstrom Weapon 5-stack ready icon: bright Lightning Bolt (136048) with NO dark cooldown swipe!
+    #    Timer sits neatly below the icon (11px), stack "5" sits in the bottom-right corner.
     children.append(
         make_secret_aura_icon(
             aura_id="Энх Водоворот: 5 СТАКОВ (МОЛНИЯ!)",
@@ -148,6 +149,12 @@ def build_enhancement_module(parent_id: str) -> ModuleOutput:
             display_icon=LIGHTNING_BOLT_ICON,
             icon_source=0,
             sound_path=MAELSTROM_SOUND_PATH,
+            show_swipe=False,
+            exact_spell_id=True,
+            timer_anchor="BOTTOM",
+            timer_y_off=-11,
+            timer_font_size=11,
+            stacks_font_size=15,
         )
     )
     preview.append(

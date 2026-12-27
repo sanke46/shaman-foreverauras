@@ -186,7 +186,7 @@ class TestPackIntegrity(unittest.TestCase):
             self.assertIn("ShamanForeverAuras/00_shaman_master_all_specs.txt", names)
             self.assertEqual(len(names), 7)
 
-    def test_v1_1_user_feedback_fixes(self) -> None:
+    def test_v1_2_user_feedback_fixes(self) -> None:
         master_str = self.written["00_shaman_master_all_specs"].read_text(encoding="ascii")
         decoded = decode_wa_string(master_str)
         by_id = {a["id"]: a for a in [decoded["d"], *decoded["c"]]}
@@ -200,7 +200,8 @@ class TestPackIntegrity(unittest.TestCase):
         self.assertEqual(enh_row["regionType"], "dynamicgroup")
         self.assertEqual(enh_row["grow"], "HORIZONTAL")
 
-        # 2. Maelstrom Weapon: pip 5 uses "=" without pixel glow, 5-stack uses Lightning Bolt 136048 + stacks
+        # 2. Maelstrom Weapon: pip 5 uses "=" without pixel glow; 5-stack Lightning Bolt has NO dark swipe
+        #    and places small timer below the icon so the Lightning Bolt is crystal clear
         pip5 = by_id["Энх Водоворот: Заряд 5"]
         self.assertEqual(pip5["triggers"][1]["trigger"]["secretStacks"], 5)
         self.assertEqual(pip5["triggers"][1]["trigger"]["secretStacksOperator"], "=")
@@ -208,25 +209,43 @@ class TestPackIntegrity(unittest.TestCase):
 
         mw5 = by_id["Энх Водоворот: 5 СТАКОВ (МОЛНИЯ!)"]
         self.assertEqual(mw5["displayIcon"], 136048)
+        self.assertFalse(mw5["cooldown"])
+        self.assertFalse(mw5["cooldownSwipe"])
         self.assertEqual(mw5["triggers"][1]["trigger"]["secretStacks"], 5)
         self.assertEqual(mw5["triggers"][1]["trigger"]["secretStacksOperator"], "=")
+        timer_subs = [sr for sr in mw5["subRegions"] if sr.get("text_text") == "%p"]
+        self.assertEqual(len(timer_subs), 1)
+        self.assertEqual(timer_subs[0]["anchor_point"], "BOTTOM")
         self.assertTrue(any(sr.get("text_text") == "%s" for sr in mw5["subRegions"]))
 
-        # 3. Unified Smart Shield slot: active Water/Lightning/Earth shields at exact same coords as Missing Shield
+        # 3. Clean Missing Shield alert: exact_spell_id=False so Water/Lightning/Earth Shield variants all hide it,
+        #    and NO overlapping active shield duplicates
         miss_shield = by_id["Напоминание: Нет Щита"]
-        for name in ("Активный щит: Водный щит", "Активный щит: Щит молний", "Активный щит: Щит земли"):
-            active_sh = by_id[name]
-            self.assertEqual(active_sh["xOffset"], miss_shield["xOffset"])
-            self.assertEqual(active_sh["yOffset"], miss_shield["yOffset"])
-            self.assertTrue(any(sr.get("text_text") == "%s" for sr in active_sh["subRegions"]))
+        self.assertFalse(miss_shield["triggers"][1]["trigger"]["useExactSpellId"])
+        self.assertTrue(miss_shield["triggers"][1]["trigger"]["useName"])
+        self.assertIn("408510", miss_shield["triggers"][1]["trigger"]["auraRankSpellIDs"])
+        self.assertNotIn("Активный щит: Водный щит", by_id)
 
-        # 4. 4 Totem tick bars exist
+        # 4. Ghost Wolf & Totemic Recall removed from utility bar
+        self.assertNotIn("Утилити: Призрачный волк", by_id)
+        self.assertNotIn("Утилити: Возвращение тотемов", by_id)
+
+        # 5. 4 Totem tick bars check startTime == 0, duration == 0 AND hard expiresAt timeout
         for elem in ("Огонь", "Земля", "Вода", "Воздух"):
             tick_bar = by_id[f"Тик тотема: {elem}"]
             self.assertEqual(tick_bar["regionType"], "aurabar")
-            self.assertIn("UNIT_SPELLCAST_SUCCEEDED:player", tick_bar["triggers"][1]["trigger"]["events"])
+            code = tick_bar["triggers"][1]["trigger"]["custom"]
+            self.assertIn("startTime == 0", code)
+            self.assertIn("duration == 0", code)
+            self.assertIn("aura_env.expiresAt", code)
 
-        # 5. Swing Timer MH (common, 14px, timer) + OH (Enhancement)
+        # 6. Totem Range Radar widget on the right side
+        radar = by_id["Общее: Радар дистанции тотемов"]
+        self.assertEqual(radar["regionType"], "text")
+        self.assertIn("UnitPosition", radar["triggers"][1]["trigger"]["custom"])
+        self.assertIn("ОТОШЁЛ", radar["triggers"][1]["trigger"]["custom"])
+
+        # 7. Swing Timer MH (common, 14px, timer) + OH (Enhancement)
         mh = by_id["Общее: Тик автоатак (Правая рука)"]
         self.assertGreaterEqual(mh["height"], 14)
         self.assertTrue(any(sr.get("text_text") == "%p" for sr in mh["subRegions"]))

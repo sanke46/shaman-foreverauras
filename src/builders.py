@@ -463,11 +463,17 @@ def make_secret_aura_icon(
     combat_only: bool = False,
     desaturate: bool = False,
     show_swipe: bool = True,
+    exact_spell_id: bool = False,
+    timer_anchor: str = "CENTER",
+    timer_y_off: int = 0,
+    timer_font_size: int | None = None,
+    stacks_font_size: int | None = None,
 ) -> dict[str, Any]:
     """Modern Aura (secretAura) icon — works in combat under WoW Forever Secret API / CDM.
 
-    Uses `secretUseRankSpellIDs = True` + `auraRankSpellIDs = ["<id>", ...]` matching LF5o4UYi3
-    so no English spell names are ever referenced (100% ruRU-safe).
+    Uses `secretUseRankSpellIDs = True` + `auraRankSpellIDs = ["<id>", ...]` with
+    `useExactSpellId = False` by default so ForeverAuras expands server-specific variants
+    via SameNameSpellIDs (100% ruRU-safe, zero English names).
     """
     str_ids = [str(sid) for sid in rank_spell_ids]
 
@@ -476,10 +482,12 @@ def make_secret_aura_icon(
     if glow:
         sub_regions.append(make_sub_glow(glow_type, glow_color, True, active=True))
     if show_timer:
-        sub_regions.append(make_sub_text("%p", max(12, int(min(width, height) * 0.40)), "CENTER"))
+        t_size = timer_font_size if timer_font_size is not None else max(12, int(min(width, height) * 0.40))
+        sub_regions.append(make_sub_text("%p", t_size, timer_anchor, 0, timer_y_off))
     if show_stacks:
+        s_size = stacks_font_size if stacks_font_size is not None else max(11, int(min(width, height) * 0.34))
         sub_regions.append(
-            make_sub_text("%s", max(11, int(min(width, height) * 0.34)), "INNER_BOTTOMRIGHT", -1, 1)
+            make_sub_text("%s", s_size, "INNER_BOTTOMRIGHT", -2, 2, (1.0, 0.92, 0.35, 1.0))
         )
 
     trig: dict[str, Any] = {
@@ -492,7 +500,8 @@ def make_secret_aura_icon(
         "matchesShowOn": show_on,
         "secretUseSpellIDs": False,
         "secretUseRankSpellIDs": True,
-        "useExactSpellId": True,
+        "useName": not exact_spell_id,
+        "useExactSpellId": exact_spell_id,
         "auraRankSpellIDs": str_ids,
         "auraspellids": [],
         "names": [],
@@ -1035,6 +1044,7 @@ def make_totem_tick_bar(
     totem_slot: int,
     element_label: str,
     tick_periods: dict[int, float],
+    max_durations: dict[int, int],
     non_tick_ids: tuple[int, ...],
     bar_color: tuple[float, float, float, float],
     x: int,
@@ -1042,14 +1052,22 @@ def make_totem_tick_bar(
     width: int = 32,
     height: int = 5,
 ) -> dict[str, Any]:
-    """Combat-safe pulse/tick bar directly under each totem icon (100% numeric Spell IDs)."""
+    """Combat-safe pulse/tick bar directly under each totem icon (100% numeric Spell IDs).
+
+    Checks haveTotem, startTime > 0, duration > 0, startTime + duration > now AND a hard
+    per-totem expiresAt timeout so expired/forgotten totems NEVER leave stuck ticks.
+    """
     tick_entries = ", ".join(f"[{sid}] = {per}" for sid, per in sorted(tick_periods.items()))
+    dur_entries = ", ".join(
+        f"[{sid}] = {max_durations.get(sid, 60)}" for sid in sorted(tick_periods.keys())
+    )
     nontick_entries = ", ".join(f"[{sid}] = true" for sid in sorted(non_tick_ids))
     event_tag = f"SHAMAN_FA_TOTEM_TICK_{totem_slot}"
 
     custom_tsu = f"""function(allstates, event, arg1, arg2, arg3)
     local SLOT = {totem_slot}
     local TICKS = {{ {tick_entries} }}
+    local MAX_DUR = {{ {dur_entries} }}
     local NON_TICKS = {{ {nontick_entries} }}
     local RECALL = {{ [36936] = true }}
 
@@ -1063,14 +1081,34 @@ def make_totem_tick_bar(
             aura_env.ticker = nil
         end
         aura_env.period = nil
+        aura_env.expiresAt = nil
         allstates[""] = {{ show = false, changed = true }}
         return true
     end
 
     local function slotAlive()
-        local ok, haveTotem = pcall(GetTotemInfo, SLOT)
-        if ok and isReadable(haveTotem) then
-            return haveTotem == true
+        local now = GetTime()
+        if aura_env.expiresAt and now >= aura_env.expiresAt then
+            return false
+        end
+        local ok, haveTotem, _, startTime, duration = pcall(GetTotemInfo, SLOT)
+        if ok then
+            if isReadable(haveTotem) and not haveTotem then
+                return false
+            end
+            if isReadable(startTime) and startTime == 0 then
+                return false
+            end
+            if isReadable(duration) and duration == 0 then
+                return false
+            end
+            if isReadable(startTime) and isReadable(duration) and duration > 0 then
+                local realEnd = startTime + duration
+                if realEnd <= now then
+                    return false
+                end
+                aura_env.expiresAt = realEnd
+            end
         end
         return true
     end
@@ -1090,15 +1128,16 @@ def make_totem_tick_bar(
                 aura_env.ticker:Cancel()
                 aura_env.ticker = nil
             end
-            aura_env.period = period
             local now = GetTime()
+            aura_env.period = period
+            aura_env.expiresAt = now + (MAX_DUR[sid] or 60)
             allstates[""] = {{
                 show = true,
                 changed = true,
                 progressType = "timed",
                 duration = period,
                 expirationTime = now + period,
-                autoHide = false,
+                autoHide = true,
             }}
             aura_env.ticker = C_Timer.NewTicker(period, function()
                 if WeakAuras and WeakAuras.ScanEvents then
@@ -1122,13 +1161,18 @@ def make_totem_tick_bar(
             return stopTick()
         end
         local now = GetTime()
+        local rem = aura_env.expiresAt and (aura_env.expiresAt - now) or aura_env.period
+        if rem <= 0.1 then
+            return stopTick()
+        end
+        local dur = math.min(aura_env.period, rem)
         allstates[""] = {{
             show = true,
             changed = true,
             progressType = "timed",
-            duration = aura_env.period,
-            expirationTime = now + aura_env.period,
-            autoHide = false,
+            duration = dur,
+            expirationTime = now + dur,
+            autoHide = true,
         }}
         return true
     end
@@ -1395,6 +1439,229 @@ def make_maelstrom_pip(
         sound_path=None,
         show_swipe=False,
     )
+
+
+def make_totem_radar_widget(
+    aura_id: str,
+    uid_seed: str,
+    parent_id: str,
+    radar_spells: dict[int, tuple[int, int, int]],
+    x: int,
+    y: int,
+) -> dict[str, Any]:
+    """Totem Range Radar on the right side of the HUD.
+
+    Tracks world coordinates via UnitPosition("player") when totems are cast:
+    - Green: inside totem range
+    - Yellow: near edge of range
+    - Red: OUT OF RANGE ("ОТОШЁЛ!")
+    Gracefully hides in dungeons/raids where Blizzard blocks UnitPosition, with zero Lua errors.
+    """
+    spell_rows = ", ".join(
+        f"[{sid}] = {{{slot}, {rng}, {dur}}}"
+        for sid, (slot, rng, dur) in sorted(radar_spells.items())
+    )
+    event_tag = "SHAMAN_FA_TOTEM_RADAR_POLL"
+
+    custom_tsu = f"""function(allstates, event, arg1, arg2, arg3)
+    local SPELLS = {{ {spell_rows} }}
+    local NAMES = {{ [1] = "Огонь", [2] = "Земля", [3] = "Вода", [4] = "Воздух" }}
+    local RECALL = {{ [36936] = true }}
+    local PROJECTION = {{ [437009] = true }}
+
+    local function isReadable(v)
+        return v ~= nil and not (issecretvalue and issecretvalue(v))
+    end
+
+    local function getPos()
+        if not UnitPosition then return nil, nil end
+        local ok, py, px = pcall(UnitPosition, "player")
+        if ok and isReadable(py) and isReadable(px) and type(py) == "number" and type(px) == "number" then
+            return px, py
+        end
+        return nil, nil
+    end
+
+    local function stopTicker()
+        if aura_env.ticker then
+            aura_env.ticker:Cancel()
+            aura_env.ticker = nil
+        end
+    end
+
+    local function slotAlive(slot, entry, now)
+        if not entry then return false end
+        if entry.expiresAt and now >= entry.expiresAt then return false end
+        local ok, haveTotem, _, startTime, duration = pcall(GetTotemInfo, slot)
+        if ok then
+            if isReadable(haveTotem) and not haveTotem then return false end
+            if isReadable(startTime) and startTime == 0 then return false end
+            if isReadable(duration) and duration == 0 then return false end
+            if isReadable(startTime) and isReadable(duration) and duration > 0 then
+                local realEnd = startTime + duration
+                if realEnd <= now then return false end
+                entry.expiresAt = realEnd
+            end
+        end
+        return true
+    end
+
+    aura_env.totems = aura_env.totems or {{}}
+
+    if event == "PLAYER_ENTERING_WORLD" then
+        wipe(aura_env.totems)
+        stopTicker()
+        allstates[""] = {{ show = false, changed = true }}
+        return true
+    end
+
+    if event == "UNIT_SPELLCAST_SUCCEEDED" and arg1 == "player" and isReadable(arg3) then
+        local sid = arg3
+        if RECALL[sid] then
+            wipe(aura_env.totems)
+            stopTicker()
+            allstates[""] = {{ show = false, changed = true }}
+            return true
+        end
+        if PROJECTION[sid] then
+            local px, py = getPos()
+            if px and py then
+                for _, entry in pairs(aura_env.totems) do
+                    entry.x, entry.y = px, py
+                end
+            else
+                wipe(aura_env.totems)
+            end
+        else
+            local info = SPELLS[sid]
+            if info then
+                local px, py = getPos()
+                if px and py then
+                    local slot, rng, maxDur = info[1], info[2], info[3]
+                    aura_env.totems[slot] = {{
+                        x = px,
+                        y = py,
+                        range = rng,
+                        expiresAt = GetTime() + maxDur,
+                    }}
+                    if not aura_env.ticker then
+                        aura_env.ticker = C_Timer.NewTicker(0.25, function()
+                            if WeakAuras and WeakAuras.ScanEvents then
+                                WeakAuras.ScanEvents("{event_tag}")
+                            end
+                        end)
+                    end
+                end
+            end
+        end
+    end
+
+    local now = GetTime()
+    local px, py = getPos()
+    if not px or not py then
+        local anyActive = false
+        for slot = 1, 4 do
+            if not slotAlive(slot, aura_env.totems[slot], now) then
+                aura_env.totems[slot] = nil
+            else
+                anyActive = true
+            end
+        end
+        if not anyActive then stopTicker() end
+        allstates[""] = {{ show = false, changed = true }}
+        return true
+    end
+
+    local lines = {{}}
+    for slot = 1, 4 do
+        local entry = aura_env.totems[slot]
+        if entry then
+            if not slotAlive(slot, entry, now) then
+                aura_env.totems[slot] = nil
+            else
+                local dx = px - entry.x
+                local dy = py - entry.y
+                local dist = math.floor(math.sqrt(dx * dx + dy * dy) + 0.5)
+                local rng = entry.range or 30
+                local tag = NAMES[slot]
+                if dist > rng then
+                    lines[#lines + 1] = string.format("|cffef4444● %s: ОТОШЁЛ %dм|r", tag, dist)
+                elseif dist >= (rng - 5) then
+                    lines[#lines + 1] = string.format("|cfffacc15● %s: %d/%dм|r", tag, dist, rng)
+                else
+                    lines[#lines + 1] = string.format("|cff22c55e● %s: %dм|r", tag, dist)
+                end
+            end
+        end
+    end
+
+    if #lines == 0 then
+        stopTicker()
+        allstates[""] = {{ show = false, changed = true }}
+        return true
+    end
+
+    allstates[""] = {{
+        show = true,
+        changed = true,
+        name = table.concat(lines, "\\n"),
+    }}
+    return true
+end"""
+
+    return {
+        "id": aura_id,
+        "uid": stable_uid(uid_seed),
+        "parent": parent_id,
+        "regionType": "text",
+        "xOffset": x,
+        "yOffset": y,
+        "anchorPoint": "CENTER",
+        "selfPoint": "LEFT",
+        "anchorFrameType": "SCREEN",
+        "frameStrata": 3,
+        "alpha": 1,
+        "displayText": "%n",
+        "font": FONT_NAME,
+        "fontSize": 12,
+        "outline": FONT_OUTLINE,
+        "color": [1, 1, 1, 1],
+        "justify": "LEFT",
+        "automaticWidth": "Auto",
+        "fixedWidth": 140,
+        "wordWrap": "WordWrap",
+        "shadowXOffset": 1,
+        "shadowYOffset": -1,
+        "shadowColor": [0, 0, 0, 1],
+        "internalVersion": FOREVER_INTERNAL_VERSION,
+        "tocversion": FOREVER_TOC_VERSION,
+        "information": {"showNilIsFalse": True},
+        "animation": base_animation(),
+        "actions": base_actions(),
+        "authorOptions": [],
+        "config": {},
+        "subRegions": [],
+        "conditions": [],
+        "load": make_load(spec_key=None),
+        "triggers": {
+            1: {
+                "untrigger": {},
+                "trigger": {
+                    "type": "custom",
+                    "custom_type": "stateupdate",
+                    "check": "event",
+                    "events": f"UNIT_SPELLCAST_SUCCEEDED:player, PLAYER_TOTEM_UPDATE, PLAYER_ENTERING_WORLD, {event_tag}",
+                    "custom": custom_tsu,
+                    "customVariables": "{}",
+                    "unit": "player",
+                    "debuffType": "HELPFUL",
+                },
+            },
+            "disjunctive": "any",
+            "activeTriggerMode": 1,
+        },
+        "desc": "Радар дистанции тотемов (зелёный — в радиусе, жёлтый — край, красный — ОТОШЁЛ!)",
+    }
 
 
 def wrap_transmit(root_group: dict[str, Any], children: list[dict[str, Any]]) -> dict[str, Any]:
