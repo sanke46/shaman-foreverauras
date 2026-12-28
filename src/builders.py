@@ -434,6 +434,209 @@ def make_ability_cd(
     return aura
 
 
+def make_stoneform_cd_icon(
+    aura_id: str,
+    uid_seed: str,
+    parent_id: str,
+    spell_id: int,
+    size: int = 32,
+    hp_threshold: int = 40,
+    fallback_icon: int | str | None = 136225,
+) -> dict[str, Any]:
+    """Stoneform CD icon in utility dynamicgroup: quiet when idle, glows ONLY when ready AND <= hp_threshold% HP in combat."""
+    aura = make_ability_cd(
+        aura_id=aura_id,
+        uid_seed=uid_seed,
+        parent_id=parent_id,
+        spell_id=spell_id,
+        x=0,
+        y=0,
+        size=size,
+        spec_key=None,
+        ready_glow=False,
+        low_mana_tint=False,
+        fallback_icon=fallback_icon,
+        require_known=True,
+    )
+    aura["subRegions"].append(make_sub_glow("buttonOverlay", COLOR_GLOW_READY, True, active=False))
+    glow_idx = len(aura["subRegions"])
+
+    # Trigger 2: Player Health (combat-safe in ForeverAuras)
+    aura["triggers"][2] = {
+        "untrigger": {},
+        "trigger": {
+            "type": "unit",
+            "event": "Health",
+            "unit": "player",
+            "use_unit": True,
+            "use_percenthealth": False,
+            "use_health": False,
+            "debuffType": "HELPFUL",
+            "names": [],
+            "spellIds": [],
+            "subeventPrefix": "SPELL",
+            "subeventSuffix": "_CAST_START",
+        },
+    }
+    # Trigger 3: In Combat condition
+    aura["triggers"][3] = {
+        "untrigger": {},
+        "trigger": {
+            "type": "unit",
+            "event": "Conditions",
+            "unit": "player",
+            "use_incombat": True,
+            "incombat": True,
+            "debuffType": "HELPFUL",
+            "names": [],
+            "spellIds": [],
+            "subeventPrefix": "SPELL",
+            "subeventSuffix": "_CAST_START",
+        },
+    }
+    aura["triggers"]["disjunctive"] = "any"
+    aura["triggers"]["activeTriggerMode"] = 1
+
+    aura["conditions"].append(
+        {
+            "check": {
+                "trigger": -2,
+                "variable": "AND",
+                "checks": [
+                    {"trigger": 1, "variable": "onCooldown", "value": 0},
+                    {"trigger": 2, "variable": "percenthealth", "op": "<=", "value": str(hp_threshold)},
+                    {"trigger": 3, "variable": "active", "value": 1},
+                ],
+            },
+            "changes": [{"property": f"sub.{glow_idx}.glow", "value": True}],
+        }
+    )
+    aura["desc"] = f"Каменная форма: спокойна в покое; загорается в бою при HP <= {hp_threshold}% (если не на КД)."
+    return aura
+
+
+def make_stoneform_dispel_alert(
+    aura_id: str,
+    uid_seed: str,
+    parent_id: str,
+    spell_id: int,
+    x: int,
+    y: int,
+    size: int = 44,
+    display_icon: int = 136225,
+) -> dict[str, Any]:
+    """Combat-safe Stoneform dispel alert (Poison / Disease / Bleed) via native Blizzard CDM includeDispelTypes.
+
+    Shown ONLY when player has a Poison, Disease or Bleed debuff AND Stoneform (20594) is off cooldown.
+    """
+    sub_regions: list[dict[str, Any]] = [
+        {"type": "subbackground"},
+        make_sub_border((0.98, 0.80, 0.22, 1.0), size=2, visible=True),
+        make_sub_glow("buttonOverlay", COLOR_GLOW_READY, True, active=True),
+        make_sub_text("СНЯТЬ!", 10, "BOTTOM", 0, -2, (1.0, 0.94, 0.72, 1.0)),
+    ]
+    return {
+        "id": aura_id,
+        "uid": stable_uid(uid_seed),
+        "parent": parent_id,
+        "regionType": "icon",
+        "width": size,
+        "height": size,
+        "xOffset": x,
+        "yOffset": y,
+        "anchorPoint": "CENTER",
+        "selfPoint": "CENTER",
+        "anchorFrameType": "SCREEN",
+        "frameStrata": 3,
+        "alpha": 1,
+        "zoom": 0.08,
+        "icon": True,
+        "iconSource": 0,
+        "displayIcon": display_icon,
+        "keepAspectRatio": True,
+        "desaturate": False,
+        "inverse": False,
+        "cooldown": False,
+        "cooldownSwipe": False,
+        "cooldownEdge": False,
+        "cooldownTextDisabled": True,
+        "useCooldownModRate": True,
+        "color": [1, 1, 1, 1],
+        "adjustedMin": "",
+        "adjustedMax": "",
+        "useAdjustededMin": False,
+        "useAdjustededMax": False,
+        "progressSource": [-1, ""],
+        "internalVersion": FOREVER_INTERNAL_VERSION,
+        "tocversion": FOREVER_TOC_VERSION,
+        "information": {"showNilIsFalse": True},
+        "animation": base_animation(),
+        "actions": base_actions(),
+        "authorOptions": [],
+        "config": {},
+        "subRegions": sub_regions,
+        "conditions": [],
+        "load": make_load(spec_key=None, spell_known=int(spell_id)),
+        "triggers": {
+            1: {
+                "untrigger": {},
+                "trigger": {
+                    "type": "secretAura",
+                    "auraTracking": "native",
+                    "unit": "player",
+                    "debuffType": "HARMFUL",
+                    "auraReadableSettings": {"debuffType": "HARMFUL"},
+                    "secretShowOn": "showOnActive",
+                    "matchesShowOn": "showOnActive",
+                    "secretUseSpellIDs": False,
+                    "secretUseRankSpellIDs": False,
+                    "useName": False,
+                    "useExactSpellId": False,
+                    "auraRankSpellIDs": [],
+                    "auraspellids": [],
+                    "names": [],
+                    "spellIds": [],
+                    "includeDispelTypes": {
+                        "Poison": True,
+                        "Disease": True,
+                        "Bleed": True,
+                    },
+                    "isFromPlayerOrPlayerPet": False,
+                    "event": "Health",
+                    "subeventPrefix": "SPELL",
+                    "subeventSuffix": "_CAST_START",
+                },
+            },
+            2: {
+                "untrigger": {},
+                "trigger": {
+                    "type": "spell",
+                    "event": "Cooldown Progress (Spell)",
+                    "unit": "player",
+                    "use_unit": True,
+                    "debuffType": "HELPFUL",
+                    "spellName": int(spell_id),
+                    "use_spellName": True,
+                    "use_exact_spellName": False,
+                    "genericShowOn": "showOnReady",
+                    "use_genericShowOn": True,
+                    "use_inverse": False,
+                    "track": "auto",
+                    "use_track": True,
+                    "names": [],
+                    "spellIds": [],
+                    "subeventPrefix": "SPELL",
+                    "subeventSuffix": "_CAST_START",
+                },
+            },
+            "secretFallback": "none",
+            "disjunctive": "all",
+            "activeTriggerMode": 1,
+        },
+        "desc": "Загорается в бою, когда на вас Яд / Болезнь / Кровотечение и Каменная форма не на КД.",
+    }
+
+
 def make_secret_aura_icon(
     aura_id: str,
     uid_seed: str,

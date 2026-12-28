@@ -17,6 +17,8 @@ from ..builders import (
     make_fsr_bar,
     make_group,
     make_mana_bar,
+    make_stoneform_cd_icon,
+    make_stoneform_dispel_alert,
     make_swing_timer_bar,
     make_totem_slot,
     make_totem_tick_bar,
@@ -69,7 +71,7 @@ UTILITY_SPECS: tuple[tuple[str, bool], ...] = (
     ("stoneclaw_totem", False),
     ("purge", False),
     ("totemic_projection", False),
-    ("stoneform", True),          # Dwarf racial: highlights when ready to press!
+    ("stoneform", False),         # Smart glow: glows ONLY when <=40% HP in combat (debuff alert is on the right)
     ("mana_tide_totem", True),    # Shows only when talented in Restoration tree!
     ("reincarnation", False),
 )
@@ -180,22 +182,37 @@ def build_common_module(parent_id: str) -> ModuleOutput:
     util_xs = centered_row_xs(len(UTILITY_SPECS), UTILITY_ICON_SIZE, UTILITY_ICON_GAP)
     for (key, ready_glow), x in zip(UTILITY_SPECS, util_xs):
         sp = SPELLS[key]
-        util_auras.append(
-            make_ability_cd(
-                aura_id=f"Утилити: {sp.ru_name}",
-                uid_seed=f"shaman_common_util_{key}",
-                parent_id=util_group_id,
-                spell_id=sp.spell_id,
-                x=0,
-                y=0,
-                size=UTILITY_ICON_SIZE,
-                spec_key=None,
-                ready_glow=ready_glow,
-                low_mana_tint=True,
-                fallback_icon=sp.fallback_icon,
-                require_known=True,
+        if key == "stoneform":
+            util_auras.append(
+                make_stoneform_cd_icon(
+                    aura_id=f"Утилити: {sp.ru_name}",
+                    uid_seed=f"shaman_common_util_{key}",
+                    parent_id=util_group_id,
+                    spell_id=sp.spell_id,
+                    size=UTILITY_ICON_SIZE,
+                    hp_threshold=40,
+                    fallback_icon=sp.fallback_icon,
+                )
             )
-        )
+            note = f"КД ({sp.en_name}, ID {sp.spell_id}); светится только в бою при HP ≤ 40%"
+        else:
+            util_auras.append(
+                make_ability_cd(
+                    aura_id=f"Утилити: {sp.ru_name}",
+                    uid_seed=f"shaman_common_util_{key}",
+                    parent_id=util_group_id,
+                    spell_id=sp.spell_id,
+                    x=0,
+                    y=0,
+                    size=UTILITY_ICON_SIZE,
+                    spec_key=None,
+                    ready_glow=ready_glow,
+                    low_mana_tint=True,
+                    fallback_icon=sp.fallback_icon,
+                    require_known=True,
+                )
+            )
+            note = f"КД ({sp.en_name}, ID {sp.spell_id}; появляется только если выучено/взято в ветке)"
         preview.append(
             PreviewItem(
                 key=f"util_{key}",
@@ -209,7 +226,7 @@ def build_common_module(parent_id: str) -> ModuleOutput:
                 height=UTILITY_ICON_SIZE,
                 color=sp.color,
                 spell_id=sp.spell_id,
-                note=f"КД ({sp.en_name}, ID {sp.spell_id}; появляется только если выучено/взято в ветке)",
+                note=note,
             )
         )
     util_group = make_dynamic_row_group(
@@ -292,7 +309,7 @@ def build_common_module(parent_id: str) -> ModuleOutput:
             )
         )
 
-    # 5. Right-side Weapon Imbue reminder (centered at Y_CORE_ROW, symmetrical to left target column)
+    # 5. Right-side reminders: Weapon Imbue (Y_CORE_ROW) + Smart Stoneform Dispel Signal (+13)
     children.append(
         make_weapon_enchant_alert(
             aura_id="Напоминание: Нет Чарки оружия",
@@ -320,6 +337,37 @@ def build_common_module(parent_id: str) -> ModuleOutput:
             color="#f97316",
             spell_id=SPELLS["weapon_imbue"].spell_id,
             note="Напоминает о баффе оружия (MH) при отсутствии или < 5 мин",
+        )
+    )
+
+    sf = SPELLS["stoneform"]
+    sf_alert_y = Y_CORE_ROW + SIDE_ICON_SIZE + 8  # +13 (cleanly above Weapon Imbue)
+    children.append(
+        make_stoneform_dispel_alert(
+            aura_id="Сигнал: Каменная форма (Снять дебафф)",
+            uid_seed="shaman_common_stoneform_dispel",
+            parent_id=group_id,
+            spell_id=sf.spell_id,
+            x=X_RIGHT_COL,
+            y=sf_alert_y,
+            size=SIDE_ICON_SIZE,
+            display_icon=int(sf.fallback_icon or 136225),
+        )
+    )
+    preview.append(
+        PreviewItem(
+            key="stoneform_dispel_alert",
+            label="Каменная форма: Снять Яд / Болезнь / Кровотечение",
+            short="СНЯТЬ!",
+            spec="common",
+            kind="alert",
+            x=X_RIGHT_COL,
+            y=sf_alert_y,
+            width=SIDE_ICON_SIZE,
+            height=SIDE_ICON_SIZE,
+            color="#eab308",
+            spell_id=sf.spell_id,
+            note="Загорается в бою, когда на вас Яд / Болезнь / Кровотечение и Каменная форма готова (только Дворф)",
         )
     )
 

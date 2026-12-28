@@ -114,11 +114,17 @@ class TestPackIntegrity(unittest.TestCase):
                         )
                     elif t_type == "secretAura":
                         self.assertEqual(triggers.get("activeTriggerMode"), 1, aura["id"])
-                        self.assertTrue(trig.get("secretUseRankSpellIDs"), aura["id"])
-                        rank_ids = trig.get("auraRankSpellIDs", [])
-                        self.assertGreater(len(rank_ids), 0, aura["id"])
-                        for rid in rank_ids:
-                            self.assertRegex(str(rid), r"^\d+$", f"Non-numeric rank ID in {aura['id']}: {rid}")
+                        dispel_types = trig.get("includeDispelTypes") or {}
+                        if dispel_types:
+                            for dt_key, dt_val in dispel_types.items():
+                                self.assertIn(dt_key, ("Magic", "Curse", "Disease", "Poison", "Bleed", ""))
+                                self.assertTrue(dt_val)
+                        else:
+                            self.assertTrue(trig.get("secretUseRankSpellIDs"), aura["id"])
+                            rank_ids = trig.get("auraRankSpellIDs", [])
+                            self.assertGreater(len(rank_ids), 0, aura["id"])
+                            for rid in rank_ids:
+                                self.assertRegex(str(rid), r"^\d+$", f"Non-numeric rank ID in {aura['id']}: {rid}")
                         self.assertNotIn("auranames", trig, f"English auranames found in {aura['id']}")
                         if trig.get("secretUseStacks"):
                             self.assertIn(trig.get("secretStacksOperator"), ("=", ">=", "<=", ">", "<"))
@@ -245,6 +251,30 @@ class TestPackIntegrity(unittest.TestCase):
         self.assertTrue(any(sr.get("text_text") == "%p" for sr in mh["subRegions"]))
         oh = by_id["Энх: Тик автоатак (Левая рука / OH)"]
         self.assertEqual(oh["triggers"][1]["trigger"]["swingType"], 1)
+
+        # 7. Smart Stoneform (v1.5.0):
+        #    - Utility icon glows ONLY when ready + HP <= 40% + in combat (no idle ready_glow)
+        #    - Right-side combat dispel alert fires ONLY on Poison/Disease/Bleed AND Stoneform off cooldown
+        sf_cd = by_id["Утилити: Каменная форма"]
+        self.assertEqual(sf_cd["triggers"][2]["trigger"]["event"], "Health")
+        self.assertEqual(sf_cd["triggers"][3]["trigger"]["event"], "Conditions")
+        self.assertTrue(sf_cd["triggers"][3]["trigger"]["use_incombat"])
+        hp_conds = [
+            c for c in sf_cd["conditions"]
+            if any(ch.get("variable") == "percenthealth" and ch.get("value") == "40" for ch in c["check"].get("checks", []))
+        ]
+        self.assertEqual(len(hp_conds), 1)
+
+        sf_alert = by_id["Сигнал: Каменная форма (Снять дебафф)"]
+        self.assertEqual(sf_alert["load"]["spellknown"], 20594)
+        self.assertTrue(sf_alert["load"]["use_spellknown"])
+        self.assertEqual(sf_alert["triggers"]["disjunctive"], "all")
+        self.assertEqual(
+            sf_alert["triggers"][1]["trigger"]["includeDispelTypes"],
+            {"Poison": True, "Disease": True, "Bleed": True},
+        )
+        self.assertEqual(sf_alert["triggers"][2]["trigger"]["spellName"], 20594)
+        self.assertEqual(sf_alert["triggers"][2]["trigger"]["genericShowOn"], "showOnReady")
 
 
 if __name__ == "__main__":
