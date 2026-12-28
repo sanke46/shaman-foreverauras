@@ -1,11 +1,10 @@
 """Common Shaman module (active in all 3 specs):
 - Main-Hand Swing Timer (auto-attack tick with timer, visible whenever swinging)
 - Mana bar + 5-Second Rule (FSR)
-- Centered dynamicgroup Utility CDs (6 combat utilities — no Ghost Wolf / Totemic Recall)
-- 4 Active Totems + 4 fixed Totem Pulse/Tick bars directly underneath (stop immediately on expiry)
-- Clean Missing Shield reminder (hides completely whenever Water/Lightning/Earth Shield is active)
-- Missing / expiring (<5m) Weapon Imbue alert
-- Totem Range Radar on the right (green in range / yellow edge / red OUT OF RANGE)
+- Centered dynamicgroup Utility CDs (Grounding, Earthbind, Stoneclaw, Purge, Totemic Projection,
+  Stoneform [if Dwarf], Mana Tide Totem [if talented], Reincarnation — auto-hides unknown spells!)
+- 4 Clean Totem Presence Icons (no duration numbers/swipe) + 4 drift-free Totem Tick bars underneath
+- Missing / expiring (<5m) Weapon Imbue alert on the right
 """
 
 from __future__ import annotations
@@ -18,9 +17,7 @@ from ..builders import (
     make_fsr_bar,
     make_group,
     make_mana_bar,
-    make_missing_shield_alert,
     make_swing_timer_bar,
-    make_totem_radar_widget,
     make_totem_slot,
     make_totem_tick_bar,
     make_weapon_enchant_alert,
@@ -29,7 +26,6 @@ from ..layout import (
     BAR_WIDTH,
     COLOR_BORDER_ALERT,
     COLOR_FSR,
-    COLOR_GLOW_ALERT,
     COLOR_MANA,
     COLOR_SWING,
     COLOR_SWING_OOR,
@@ -39,29 +35,23 @@ from ..layout import (
     SWING_BAR_HEIGHT,
     TOTEM_ICON_GAP,
     TOTEM_ICON_SIZE,
-    TOTEM_RADAR_HEIGHT,
-    TOTEM_RADAR_WIDTH,
     TOTEM_TICK_HEIGHT,
     UTILITY_ICON_GAP,
     UTILITY_ICON_SIZE,
     X_RIGHT_COL,
-    X_TOTEM_RADAR,
     Y_CORE_ROW,
     Y_FSR_BAR,
     Y_MANA_BAR,
     Y_SWING_BAR,
-    Y_TOTEM_RADAR,
     Y_TOTEM_TICKS_ROW,
     Y_TOTEMS_ROW,
     Y_UTILITY_ROW,
     centered_row_xs,
 )
 from ..spells import (
-    ALL_SHIELD_IDS,
     SPELLS,
     TOTEM_MAX_DURATION_BY_SPELL,
     TOTEM_NON_TICK_BY_SLOT,
-    TOTEM_RADAR_SPELLS,
     TOTEM_SLOTS,
     TOTEM_TICK_PERIODS_BY_SLOT,
 )
@@ -70,21 +60,25 @@ if TYPE_CHECKING:
     from . import ModuleOutput
 
 
-# 6 combat utilities (Ghost Wolf and Totemic Recall removed per user request)
-UTILITY_KEYS = (
-    "grounding_totem",
-    "tremor_totem",
-    "earthbind_totem",
-    "purge",
-    "totemic_projection",
-    "reincarnation",
+# Combat utilities in centered dynamicgroup (all use_spellknown=True so Stoneform / Mana Tide / etc.
+# appear ONLY when known/talented and leave zero gaps when absent).
+# Tremor Totem (no CD), Ghost Wolf and Totemic Recall are excluded.
+UTILITY_SPECS: tuple[tuple[str, bool], ...] = (
+    ("grounding_totem", False),
+    ("earthbind_totem", False),
+    ("stoneclaw_totem", False),
+    ("purge", False),
+    ("totemic_projection", False),
+    ("stoneform", True),          # Dwarf racial: highlights when ready to press!
+    ("mana_tide_totem", True),    # Shows only when talented in Restoration tree!
+    ("reincarnation", False),
 )
 
 
 def build_common_module(parent_id: str) -> ModuleOutput:
     from . import ModuleOutput, PreviewItem
 
-    group_id = "Шаман — Общее (Мана, Тотемы, Напоминания)"
+    group_id = "Шаман — Общее (Мана, Тотемы, Утилити)"
     children: list[dict[str, Any]] = []
     preview: list[PreviewItem] = []
 
@@ -180,11 +174,11 @@ def build_common_module(parent_id: str) -> ModuleOutput:
         )
     )
 
-    # 3. Utility CDs in a centered horizontal dynamicgroup (6 combat utilities, auto-hides unlearned)
+    # 3. Utility CDs in a centered horizontal dynamicgroup (auto-hides unlearned/untalented spells)
     util_group_id = "Общее: Утилити-ряд (Авто-центр)"
     util_auras: list[dict[str, Any]] = []
-    util_xs = centered_row_xs(len(UTILITY_KEYS), UTILITY_ICON_SIZE, UTILITY_ICON_GAP)
-    for key, x in zip(UTILITY_KEYS, util_xs):
+    util_xs = centered_row_xs(len(UTILITY_SPECS), UTILITY_ICON_SIZE, UTILITY_ICON_GAP)
+    for (key, ready_glow), x in zip(UTILITY_SPECS, util_xs):
         sp = SPELLS[key]
         util_auras.append(
             make_ability_cd(
@@ -196,7 +190,7 @@ def build_common_module(parent_id: str) -> ModuleOutput:
                 y=0,
                 size=UTILITY_ICON_SIZE,
                 spec_key=None,
-                ready_glow=False,
+                ready_glow=ready_glow,
                 low_mana_tint=True,
                 fallback_icon=sp.fallback_icon,
                 require_known=True,
@@ -215,7 +209,7 @@ def build_common_module(parent_id: str) -> ModuleOutput:
                 height=UTILITY_ICON_SIZE,
                 color=sp.color,
                 spell_id=sp.spell_id,
-                note=f"КД ({sp.en_name}, ID {sp.spell_id}; скрывается если не выучено)",
+                note=f"КД ({sp.en_name}, ID {sp.spell_id}; появляется только если выучено/взято в ветке)",
             )
         )
     util_group = make_dynamic_row_group(
@@ -232,7 +226,7 @@ def build_common_module(parent_id: str) -> ModuleOutput:
     children.append(util_group)
     children.extend(util_auras)
 
-    # 4. 4 Active Totem timers + 4 Totem Tick/Pulse bars (auto-stop immediately on totem expiry)
+    # 4. 4 Clean Active Totem presence icons (NO duration digits/swipe) + 4 drift-free Totem Tick bars
     totem_xs = centered_row_xs(len(TOTEM_SLOTS), TOTEM_ICON_SIZE, TOTEM_ICON_GAP)
     for (slot_idx, elem_ru, rgba, hex_color, icon_id), x in zip(TOTEM_SLOTS, totem_xs):
         children.append(
@@ -252,7 +246,7 @@ def build_common_module(parent_id: str) -> ModuleOutput:
         preview.append(
             PreviewItem(
                 key=f"totem_{slot_idx}",
-                label=f"Тотем: {elem_ru}",
+                label=f"Тотем: {elem_ru} (стоит)",
                 short=elem_ru[:3],
                 spec="common",
                 kind="totem",
@@ -261,7 +255,7 @@ def build_common_module(parent_id: str) -> ModuleOutput:
                 width=TOTEM_ICON_SIZE,
                 height=TOTEM_ICON_SIZE,
                 color=hex_color,
-                note=f"Слот тотема #{slot_idx} ({elem_ru})",
+                note=f"Слот тотема #{slot_idx} ({elem_ru}) — чистая иконка без таймера",
             )
         )
 
@@ -294,53 +288,18 @@ def build_common_module(parent_id: str) -> ModuleOutput:
                 width=TOTEM_ICON_SIZE,
                 height=TOTEM_TICK_HEIGHT,
                 color=hex_color,
-                note=f"Полоска тика ({elem_ru}); мгновенно пропадает при истечении тотема",
+                note=f"Бездрейфовый тик ({elem_ru}); заполняется к тику и исчезает с тотемом",
             )
         )
 
-    # 5. Bulletproof Missing Shield reminder (X_RIGHT_COL, Y_CORE_ROW):
-    #    Uses C_UnitAuras + localized names + UNIT_SPELLCAST_SUCCEEDED so Water/Lightning/Earth Shield
-    #    IMMEDIATELY hides the alert regardless of server buff IDs or Blizzard CDM.
-    children.append(
-        make_missing_shield_alert(
-            aura_id="Напоминание: Нет Щита",
-            uid_seed="shaman_common_missing_shield",
-            parent_id=group_id,
-            shield_ids=ALL_SHIELD_IDS,
-            x=X_RIGHT_COL,
-            y=Y_CORE_ROW,
-            size=SIDE_ICON_SIZE,
-            display_icon=int(SPELLS["water_shield"].fallback_icon or 132315),
-            border_color=COLOR_BORDER_ALERT,
-        )
-    )
-
-    preview.append(
-        PreviewItem(
-            key="missing_shield",
-            label="Напоминание: Нет Щита (скрывается при Водном / Молний / Земляном)",
-            short="Щит!",
-            spec="common",
-            kind="alert",
-            x=X_RIGHT_COL,
-            y=Y_CORE_ROW,
-            width=SIDE_ICON_SIZE,
-            height=SIDE_ICON_SIZE,
-            color="#ef4444",
-            spell_id=SPELLS["water_shield"].spell_id,
-            note="Полностью убирается, если висит Водный / Молний / Земляной щит; возвращается когда щит спал",
-        )
-    )
-
-    # 6. Right-side Weapon Imbue reminder (above Shield slot)
-    weapon_y = Y_CORE_ROW + SIDE_ICON_SIZE + 8  # +13
+    # 5. Right-side Weapon Imbue reminder (centered at Y_CORE_ROW, symmetrical to left target column)
     children.append(
         make_weapon_enchant_alert(
             aura_id="Напоминание: Нет Чарки оружия",
             uid_seed="shaman_common_missing_weapon_imbue",
             parent_id=group_id,
             x=X_RIGHT_COL,
-            y=weapon_y,
+            y=Y_CORE_ROW,
             size=SIDE_ICON_SIZE,
             warn_seconds=300,
             display_icon=int(SPELLS["weapon_imbue"].fallback_icon or 136018),
@@ -355,39 +314,12 @@ def build_common_module(parent_id: str) -> ModuleOutput:
             spec="common",
             kind="alert",
             x=X_RIGHT_COL,
-            y=weapon_y,
+            y=Y_CORE_ROW,
             width=SIDE_ICON_SIZE,
             height=SIDE_ICON_SIZE,
             color="#f97316",
             spell_id=SPELLS["weapon_imbue"].spell_id,
             note="Напоминает о баффе оружия (MH) при отсутствии или < 5 мин",
-        )
-    )
-
-    # 7. Far-right Totem Range Radar (shows yards to active totems; red "ОТОШЁЛ!" when out of range)
-    children.append(
-        make_totem_radar_widget(
-            aura_id="Общее: Радар дистанции тотемов",
-            uid_seed="shaman_common_totem_radar",
-            parent_id=group_id,
-            radar_spells=TOTEM_RADAR_SPELLS,
-            x=X_TOTEM_RADAR - (TOTEM_RADAR_WIDTH // 2),
-            y=Y_TOTEM_RADAR,
-        )
-    )
-    preview.append(
-        PreviewItem(
-            key="totem_radar",
-            label="Радар тотемов (радиус в метрах)",
-            short="Радар",
-            spec="common",
-            kind="radar",
-            x=X_TOTEM_RADAR,
-            y=Y_TOTEM_RADAR,
-            width=TOTEM_RADAR_WIDTH,
-            height=TOTEM_RADAR_HEIGHT,
-            color="#22c55e",
-            note="Показывает дистанцию до активных тотемов (зелёный / жёлтый / красный ОТОШЁЛ!; в открытом мире)",
         )
     )
 

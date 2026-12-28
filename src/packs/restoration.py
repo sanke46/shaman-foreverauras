@@ -33,10 +33,10 @@ if TYPE_CHECKING:
     from . import ModuleOutput
 
 
+# Mana Tide Totem lives in the shared utility bar (auto-shown whenever talented!)
 RESTORATION_CORE = (
     ("riptide", True),
     ("natures_swiftness", True),
-    ("mana_tide_totem", False),
     ("chain_heal", False),
     ("lesser_healing_wave", False),
     ("healing_wave", False),

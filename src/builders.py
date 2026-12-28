@@ -583,10 +583,9 @@ def make_totem_slot(
     y: int,
     size: int = 32,
 ) -> dict[str, Any]:
-    """Active totem timer for WoW slot 1..4 (Fire/Earth/Water/Air), language-independent."""
+    """Clean active totem presence icon for WoW slot 1..4 (no duration digits or dark swipe)."""
     sub_regions: list[dict[str, Any]] = [
         {"type": "subbackground"},
-        make_sub_text("%p", max(11, int(size * 0.42)), "CENTER"),
         make_sub_border(border_color, size=2, visible=True),
     ]
     return {
@@ -609,9 +608,9 @@ def make_totem_slot(
         "displayIcon": fallback_icon,
         "keepAspectRatio": True,
         "desaturate": False,
-        "inverse": True,
-        "cooldown": True,
-        "cooldownSwipe": True,
+        "inverse": False,
+        "cooldown": False,
+        "cooldownSwipe": False,
         "cooldownEdge": False,
         "cooldownTextDisabled": True,
         "useCooldownModRate": True,

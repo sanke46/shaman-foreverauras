@@ -19,7 +19,7 @@ DIST_DIR = ROOT_DIR / "dist"
 DOCS_DIR = ROOT_DIR / "docs"
 DOCS_PACKS_DIR = DOCS_DIR / "packs"
 
-PACK_VERSION = "v1.3.0"
+PACK_VERSION = "v1.4.0"
 AUTHOR_NAME = "sanke46"
 
 PACK_META: dict[str, tuple[str, str]] = {
@@ -28,7 +28,7 @@ PACK_META: dict[str, tuple[str, str]] = {
         "Одна строка импорта: Общее + Стихии + Совершенствование + Исцеление с автопереключением по спеку.",
     ),
     "01_shaman_common": (
-        "Только Общее (Мана + FSR, Тотемы, Напоминания, Утилити)",
+        "Только Общее (Мана + FSR, Автоатака, Тотемы + тики, Утилити)",
         "Базовый слой, работающий во всех 3 специализациях шамана.",
     ),
     "02_shaman_elemental": (
@@ -37,11 +37,11 @@ PACK_META: dict[str, tuple[str, str]] = {
     ),
     "03_shaman_enhancement": (
         "Только Совершенствование (Энх)",
-        "5 стаков Оружия Водоворота + крупный сигнал со звуком на 5, Swing Timer, Шквал, Удар бури, Ярость предсказателя.",
+        "Удар бури, Ярость предсказателя (скрывается если не выучена), Кольцо огня, шоки, Шквал, тик левой руки (OH) и дебаффы на цели.",
     ),
     "04_shaman_restoration": (
         "Только Исцеление (Рестор)",
-        "Быстрина, Природная стремительность, Прилив маны, Приливные волны, Водный/Земляной щит и 4 диспела.",
+        "Быстрина, Природная стремительность, Цепное исцеление, волны, Приливные волны, ХоТ Быстрины на цели и 4 диспела.",
     ),
 }
 
@@ -376,8 +376,8 @@ def _render_wago_html(
   .stage {{
     position: relative;
     width: 100%;
-    max-width: 660px;
-    height: 368px;
+    max-width: 560px;
+    height: 310px;
     margin: 0 auto;
     background:
       radial-gradient(circle at 50% 50%, rgba(0,112,221,0.14), transparent 65%),
@@ -585,10 +585,6 @@ def _render_wago_html(
           <button id="sbtn-enhancement" class="spec-btn active" onclick="setSpec('enhancement')">Совершенствование</button>
           <button id="sbtn-elemental" class="spec-btn" onclick="setSpec('elemental')">Стихии</button>
           <button id="sbtn-restoration" class="spec-btn" onclick="setSpec('restoration')">Исцеление</button>
-          <div id="mw-box" class="mw-control">
-            <label for="mw-range">Водоворот: <strong id="mw-val">5</strong>/5</label>
-            <input id="mw-range" type="range" min="0" max="5" value="5" oninput="setMw(this.value)" />
-          </div>
         </div>
 
         <div id="stage" class="stage"></div>
@@ -597,10 +593,10 @@ def _render_wago_html(
         <div class="desc-copy">
           <strong>Что внутри единого пака «Шаман HUD» ({PACK_VERSION}):</strong>
           <ul>
-            <li><strong>Общее (все 3 спека):</strong> заметный <strong>Тик автоатак</strong> (14px с таймером и искрой), полоса маны + 5-секундное правило (FSR), <strong>4 тотема + полоски их тиков</strong> (мгновенно исчезают вместе с тотемом), <strong>Радар дистанции тотемов справа</strong> (зелёный в радиусе / жёлтый край / красный «ОТОШЁЛ!»), чистое напоминание <strong>«Щит!»</strong> (полностью убирается при Водном / Молний / Земляном щите), напоминание о Чарке оружия, и 6 боевых утилит (без Волка и Возвращения).</li>
-            <li><strong>Совершенствование (Энх):</strong> <strong>5/5 пипов Оружия Водоворота</strong> (<code>408505</code>) + яркая чистая <strong>иконка Молнии</strong> (без чёрной шторки, мелкий таймер под иконкой, цифра <code>5</code> в углу, свечение и звук <code>Empowered.ogg</code>), полоска Левой руки (OH для дуалов), авто-центрированный ряд КД (невыученная <em>Ярость предсказателя</em> скрывается без пустой клетки!), Шквал, Удар бури и дебаффы на цели.</li>
+            <li><strong>Общее (все 3 спека):</strong> заметный <strong>Тик автоатак</strong> (14px с таймером и искрой), полоса маны + 5-секундное правило (FSR), <strong>4 чистые иконки тотемов</strong> (без цифр длительности и шторки — только наличие + бездрейфовые <strong>полоски тиков</strong> под ними), напоминание о Чарке оружия, и авто-центрированный нижний ряд КД (<em>Заземление, Оковы земли, Каменный коготь, Развеивание, Проекция тотемов, Каменная форма Дворфа, Тотем прилива маны [если взят в ветке], Перерождение</em>).</li>
+            <li><strong>Совершенствование (Энх):</strong> авто-центрированный ряд КД (невыученная <em>Ярость предсказателя</em> скрывается без пустой клетки!), полоска Левой руки (OH для дуалов), проки (Шквал, Ярость предсказателя, Ясность мысли), Огненный шок и дебафф Удара бури на цели.</li>
             <li><strong>Стихии (Элем):</strong> авто-центрированный ряд КД (Выброс лавы с Ready Glow, Кольцо огня, ЦМ, шоки, Покорение стихий), ДоТ Огненного шока на цели, Ясность мысли, Опустошение стихий.</li>
-            <li><strong>Исцеление (Рестор):</strong> авто-центрированный ряд КД (Быстрина, Природная стремительность, Прилив маны, Цепное исцеление, волны), Приливные волны, ХоТ Быстрины на цели и блок 2×2 диспелов.</li>
+            <li><strong>Исцеление (Рестор):</strong> авто-центрированный ряд КД (Быстрина, Природная стремительность, Цепное исцеление, волны), Приливные волны, ХоТ Быстрины на цели и блок 2×2 диспелов (Тотем прилива маны в общем нижнем ряду).</li>
             <li><strong>Совместимость с ruRU и боем:</strong> все триггеры работают строго по числовым <code>spellId</code> и через Modern Auras (<code>secretAura</code> / Blizzard CDM).</li>
           </ul>
         </div>
@@ -689,13 +685,6 @@ function setSpec(spec) {{
     if (b2) b2.classList.toggle('active', active);
     if (badge) badge.classList.toggle('active', active);
   }});
-  document.getElementById('mw-box').style.display = (spec === 'enhancement') ? 'flex' : 'none';
-  render();
-}}
-
-function setMw(val) {{
-  mwStacks = Number(val);
-  document.getElementById('mw-val').textContent = String(mwStacks);
   render();
 }}
 
@@ -710,8 +699,8 @@ function render() {{
   tbody.innerHTML = '';
 
   const visible = ITEMS.filter(it => it.spec === 'common' || it.spec === currentSpec);
-  const cx = 300;
-  const cy = 200;
+  const cx = 280;
+  const cy = 128;
 
   for (const it of visible) {{
     const el = document.createElement('div');

@@ -186,7 +186,7 @@ class TestPackIntegrity(unittest.TestCase):
             self.assertIn("ShamanForeverAuras/00_shaman_master_all_specs.txt", names)
             self.assertEqual(len(names), 7)
 
-    def test_v1_2_user_feedback_fixes(self) -> None:
+    def test_v1_4_clean_hud_requirements(self) -> None:
         master_str = self.written["00_shaman_master_all_specs"].read_text(encoding="ascii")
         decoded = decode_wa_string(master_str)
         by_id = {a["id"]: a for a in [decoded["d"], *decoded["c"]]}
@@ -200,39 +200,37 @@ class TestPackIntegrity(unittest.TestCase):
         self.assertEqual(enh_row["regionType"], "dynamicgroup")
         self.assertEqual(enh_row["grow"], "HORIZONTAL")
 
-        # 2. Maelstrom Weapon: pip 5 uses "=" without pixel glow; 5-stack Lightning Bolt has NO dark swipe
-        #    and places small timer below the icon so the Lightning Bolt is crystal clear
-        pip5 = by_id["Энх Водоворот: Заряд 5"]
-        self.assertEqual(pip5["triggers"][1]["trigger"]["secretStacks"], 5)
-        self.assertEqual(pip5["triggers"][1]["trigger"]["secretStacksOperator"], "=")
-        self.assertFalse(any(sr.get("type") == "subglow" for sr in pip5["subRegions"]))
+        # 2. Maelstrom Weapon pips & center Lightning icon removed
+        for i in range(1, 6):
+            self.assertNotIn(f"Энх Водоворот: Заряд {i}", by_id)
+        self.assertNotIn("Энх Водоворот: 5 СТАКОВ (МОЛНИЯ!)", by_id)
 
-        mw5 = by_id["Энх Водоворот: 5 СТАКОВ (МОЛНИЯ!)"]
-        self.assertEqual(mw5["displayIcon"], 136048)
-        self.assertFalse(mw5["cooldown"])
-        self.assertFalse(mw5["cooldownSwipe"])
-        self.assertEqual(mw5["triggers"][1]["trigger"]["secretStacks"], 5)
-        self.assertEqual(mw5["triggers"][1]["trigger"]["secretStacksOperator"], "=")
-        timer_subs = [sr for sr in mw5["subRegions"] if sr.get("text_text") == "%p"]
-        self.assertEqual(len(timer_subs), 1)
-        self.assertEqual(timer_subs[0]["anchor_point"], "BOTTOM")
-        self.assertTrue(any(sr.get("text_text") == "%s" for sr in mw5["subRegions"]))
+        # 3. Missing Shield & Totem Radar removed
+        self.assertNotIn("Напоминание: Нет Щита", by_id)
+        self.assertNotIn("Общее: Радар дистанции тотемов", by_id)
 
-        # 3. Bulletproof Missing Shield alert (Custom TSU by C_UnitAuras + localized names + combat cast)
-        miss_shield = by_id["Напоминание: Нет Щита"]
-        self.assertEqual(miss_shield["triggers"][1]["trigger"]["type"], "custom")
-        sh_code = miss_shield["triggers"][1]["trigger"]["custom"]
-        self.assertIn("водный щит", sh_code)
-        self.assertIn("C_UnitAuras", sh_code)
-        self.assertIn("UNIT_SPELLCAST_SUCCEEDED", miss_shield["triggers"][1]["trigger"]["events"])
-        self.assertNotIn("Активный щит: Водный щит", by_id)
-
-        # 4. Ghost Wolf & Totemic Recall removed from utility bar
+        # 4. Utility bar: Tremor, Ghost Wolf & Totemic Recall removed;
+        #    Stoneform (20594), Stoneclaw (5730), Mana Tide (16190) present with use_spellknown=True
+        self.assertNotIn("Утилити: Тотем трепета", by_id)
         self.assertNotIn("Утилити: Призрачный волк", by_id)
         self.assertNotIn("Утилити: Возвращение тотемов", by_id)
+        for name, expected_id in (
+            ("Утилити: Каменная форма", 20594),
+            ("Утилити: Тотем каменного когтя", 5730),
+            ("Утилити: Тотем прилива маны", 16190),
+        ):
+            aura = by_id[name]
+            self.assertTrue(aura["load"]["use_spellknown"])
+            self.assertEqual(aura["load"]["spellknown"], expected_id)
+        self.assertNotIn("Рестор КД: Тотем прилива маны", by_id)
 
-        # 5. 4 Drift-free Totem tick bars (originTime sync + inverse fill + Call of the Elements name match)
+        # 5. 4 Totem presence icons have NO duration timer & NO cooldown swipe; 4 drift-free tick bars kept
         for elem in ("Огонь", "Земля", "Вода", "Воздух"):
+            totem_icon = by_id[f"Тотем: {elem}"]
+            self.assertFalse(totem_icon["cooldown"])
+            self.assertFalse(totem_icon["cooldownSwipe"])
+            self.assertFalse(any(sr.get("type") == "subtext" for sr in totem_icon["subRegions"]))
+
             tick_bar = by_id[f"Тик тотема: {elem}"]
             self.assertEqual(tick_bar["regionType"], "aurabar")
             self.assertTrue(tick_bar["inverse"])
@@ -240,18 +238,8 @@ class TestPackIntegrity(unittest.TestCase):
             self.assertIn("st == 0", code)
             self.assertIn("dur == 0", code)
             self.assertIn("aura_env.namePeriods", code)
-            self.assertIn("aura_env.expiresAt", code)
 
-        # 6. Totem Range Radar widget: PLAYER_TOTEM_UPDATE auto-capture + UnitPosition/C_Map dual fallback
-        radar = by_id["Общее: Радар дистанции тотемов"]
-        self.assertEqual(radar["regionType"], "text")
-        self.assertEqual(radar["customTextUpdate"], "event")
-        r_code = radar["triggers"][1]["trigger"]["custom"]
-        self.assertIn("UnitPosition", r_code)
-        self.assertIn("C_Map.GetPlayerMapPosition", r_code)
-        self.assertIn("ОТОШЁЛ", r_code)
-
-        # 7. Swing Timer MH (common, 14px, timer) + OH (Enhancement)
+        # 6. Swing Timer MH (common, 14px, timer) + OH (Enhancement)
         mh = by_id["Общее: Тик автоатак (Правая рука)"]
         self.assertGreaterEqual(mh["height"], 14)
         self.assertTrue(any(sr.get("text_text") == "%p" for sr in mh["subRegions"]))
